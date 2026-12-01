@@ -1,0 +1,52 @@
+{
+  "run_id": "20261126T125517571817_4010a1f7",
+  "mode": "experimental_mixed_source",
+  "started_at_utc": "2026-11-26T12:55:17.571817+00:00",
+  "status": "success",
+  "generated_at_utc": "2026-11-26T12:55:24.851062+00:00",
+  "input_cutoff_utc": "2026-11-26T11:00:00+00:00",
+  "source_transition_utc": "2026-11-15T09:00:00+00:00",
+  "snapshot": "data/recent_inputs/20261126T125517611380_08064dca/recent_hourly_inputs.csv",
+  "history_rows": 9372,
+  "forecast_rows": 24,
+  "baseline_rows": 48,
+  "input_history_sha256": "ffffc24c9464c0f2e483b50d937d0a0cdf608b782126db981818e96a857c70c1",
+  "snapshot_sha256": "c964467e7ca85e1a90780661ea9b02f244de2ab06fd1adfe3f68b8a11fe9b0e8",
+  "evaluation_plan_sha256": "a775d8b9ad01762098f32323a976be7596012bad3a800e08f2edd04f6c4a8798",
+  "selected_models": {
+    "us_aqi": {
+      "model": "random_forest",
+      "directory": "data/models/random_forest_20261120T135049251958"
+    },
+    "temperature_c": {
+      "model": "sarimax",
+      "directory": "data/models/sarimax_20261120T141127482438/temperature_c"
+    },
+    "precipitation_mm": {
+      "model": "lstm",
+      "directory": "data/models/lstm_20261120T175340139816/precipitation_mm"
+    },
+    "humidity_pct": {
+      "model": "lstm",
+      "directory": "data/models/lstm_20261120T175340139816/humidity_pct"
+    },
+    "uv_index": {
+      "model": "random_forest",
+      "directory": "data/models/random_forest_20261120T135049251958"
+    },
+    "wind_speed_ms": {
+      "model": "lstm",
+      "directory": "data/models/lstm_20261120T175340139816/wind_speed_ms"
+    },
+    "rain_probability": {
+      "model": "random_forest",
+      "directory": "data/models/rain_random_forest_20261120T190019747084"
+    },
+    "wind_direction_deg": {
+      "model": "ridge",
+      "directory": "data/models/wind_direction_ridge_20261120T191558239804"
+    }
+  },
+  "accuracy_with_recent_inputs_established": false,
+  "completed_at_utc": "2026-11-26T12:55:25.073485+00:00"
+}
