@@ -12,8 +12,6 @@ on:
           - latest_artifact
           - recovery_release
 
-  schedule:
-    - cron: "25 * * * *"
 
 permissions:
   contents: write
