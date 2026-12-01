@@ -8,6 +8,7 @@ import pandas as pd
 
 import collect_recent_inputs as collector
 from build_features import METRICS, make_features
+from experimental_agents import run_agents
 from forecast import (
     AgentWeatherForecaster,
     build_experimental_baselines,
@@ -251,7 +252,25 @@ def run_pipeline():
         check_training_history(history, forecaster, transition)
         print("SARIMAX training-history check: PASS", flush=True)
 
-        result = forecaster.forecast(origin, features, history)
+        result, monitoring, agent_events = run_agents(
+            history=history,
+            origin=origin,
+            forecast_fn=lambda: forecaster.forecast(
+                origin, features, history
+            ),
+            run_dir=run_dir,
+            run_id=run_id,
+        )
+
+        log.update({
+            "orchestrator": "langgraph",
+            "monitoring_status": monitoring["status"],
+            "flagged_metrics": monitoring["flagged_metrics"],
+            "agent_events": agent_events,
+            "report_method": "deterministic_template",
+            "alerts_status": "disabled",
+            "notifications_sent": False,
+        })
         generated = datetime.now(UTC)
 
         result["generated_at_utc"] = generated.isoformat()

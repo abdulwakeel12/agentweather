@@ -756,6 +756,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install \
             -r cloud-test/inference-requirements.txt \
+            -r requirements-agents.txt \
             --timeout 300 \
             --retries 5
           python -m pip check
