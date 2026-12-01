@@ -129,59 +129,244 @@ def evaluate_one(run, repository, destination, workspace):
     return manifest
 
 
+MIN_AGE_DAYS = 2
+MAX_AGE_DAYS = 21
+PENDING_MIN_AGE_DAYS = 7
+RECHECK_HOURS = 24
+BATCH_SIZE = 16
+MAX_PAGES = 10
+
+
+def list_successful_runs(repository, now):
+    """Fetch multiple pages without silently truncating history."""
+    oldest_day = (
+        now - timedelta(days=MAX_AGE_DAYS)
+    ).strftime("%Y-%m-%d")
+
+    records = {}
+
+    for page in range(1, MAX_PAGES + 1):
+        endpoint = (
+            f"repos/{repository}/actions/workflows/"
+            "test_experimental_forecast.yml/runs"
+            f"?branch=main&status=success&per_page=100&page={page}"
+            f"&created=%3E%3D{oldest_day}"
+        )
+
+        payload = json.loads(gh("api", endpoint))
+        runs = payload["workflow_runs"]
+
+        for run in runs:
+            key = (run["id"], run["run_attempt"])
+            records[key] = run
+
+        if len(runs) < 100:
+            return list(records.values())
+
+    raise RuntimeError(
+        "Workflow history reached the pagination limit. "
+        "Narrow the API date filter before evaluating; "
+        "no partial batch was selected."
+    )
+
+
+def select_runs(runs, saved, now):
+    new_runs = []
+    pending_runs = []
+    deferred = 0
+
+    for run in runs:
+        if (
+            run["head_branch"] != "main"
+            or run["status"] != "completed"
+            or run["conclusion"] != "success"
+        ):
+            continue
+
+        created = timestamp(run["created_at"])
+        age = now - created
+
+        if not (
+            timedelta(days=MIN_AGE_DAYS)
+            <= age
+            <= timedelta(days=MAX_AGE_DAYS)
+        ):
+            continue
+
+        key = (run["id"], run["run_attempt"])
+        previous = saved.get(key)
+
+        if previous is None:
+            # Older forecasts are more likely to have references.
+            new_runs.append((created, run["id"], run))
+            continue
+
+        if previous["all_references_available"]:
+            continue
+
+        last_check = timestamp(previous["checked_at_utc"])
+
+        if (
+            age < timedelta(days=PENDING_MIN_AGE_DAYS)
+            or now - last_check < timedelta(hours=RECHECK_HOURS)
+        ):
+            deferred += 1
+            continue
+
+        pending_runs.append(
+            (last_check, created, run["id"], run)
+        )
+
+    new_runs.sort(key=lambda item: item[:2])
+    pending_runs.sort(key=lambda item: item[:3])
+
+    new_queue = [item[-1] for item in new_runs]
+    pending_queue = [item[-1] for item in pending_runs]
+
+    # Eight slots per queue when both contain enough work.
+    # Unused slots are available to the other queue.
+    selected = []
+    new_index = 0
+    pending_index = 0
+
+    while len(selected) < BATCH_SIZE:
+        added = False
+
+        if pending_index < len(pending_queue):
+            selected.append(pending_queue[pending_index])
+            pending_index += 1
+            added = True
+
+        if (
+            len(selected) < BATCH_SIZE
+            and new_index < len(new_queue)
+        ):
+            selected.append(new_queue[new_index])
+            new_index += 1
+            added = True
+
+        if not added:
+            break
+
+    counts = {
+        "new_candidates": len(new_queue),
+        "pending_candidates": len(pending_queue),
+        "pending_deferred": deferred,
+        "selected_new": new_index,
+        "selected_pending": pending_index,
+    }
+
+    return selected, counts
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--destination", type=Path, required=True)
+    parser.add_argument(
+        "--destination",
+        type=Path,
+        required=True,
+    )
     args = parser.parse_args()
+
     destination = args.destination.resolve()
-    if destination.name != "evaluated_runs" or destination.parent.name != "deployment":
-        raise ValueError("Destination must be deployment/evaluated_runs.")
+
+    if (
+        destination.name != "evaluated_runs"
+        or destination.parent.name != "deployment"
+    ):
+        raise ValueError(
+            "Destination must be deployment/evaluated_runs."
+        )
+
     destination.mkdir(parents=True, exist_ok=True)
+
     workspace = Path("evaluation-work")
     workspace.mkdir(exist_ok=True)
+
     repository = os.environ["GITHUB_REPOSITORY"]
     now = datetime.now(UTC)
-    payload = json.loads(gh(
-        "api", f"repos/{repository}/actions/workflows/test_experimental_forecast.yml/runs"
-        "?branch=main&status=success&per_page=100"
-    ))
+
     saved = {}
+
     for path in destination.glob("*/publication.json"):
         record = read_json(path)
-        saved[(record["source_workflow_run"], record["source_workflow_attempt"])] = record
-    candidates = []
-    for run in payload["workflow_runs"]:
-        if (run["head_branch"] != "main" or run["status"] != "completed"
-                or run["conclusion"] != "success"):
-            continue
-        age = now - timestamp(run["created_at"])
-        if not timedelta(days=2) <= age <= timedelta(days=7):
-            continue
-        previous = saved.get((run["id"], run["run_attempt"]))
-        if previous and previous["all_references_available"]:
-            continue
-        last_check = timestamp(previous["checked_at_utc"]) if previous else datetime.min.replace(tzinfo=UTC)
-        candidates.append((last_check, -run["id"], run))
-    # Bounded work: unprocessed runs first, then least recently checked pending runs.
-    candidates.sort(key=lambda item: item[:2])
-    report = {"checked_at_utc": now.isoformat(), "window_days": [2, 7],
-              "candidate_count": len(candidates), "results": [], "failures": []}
-    for _, _, run in candidates[:3]:
-        try:
-            result = evaluate_one(run, repository, destination, workspace)
-            report["results"].append(result)
-            print("Prepared evaluation:", result["run_id"], flush=True)
-        except Exception as error:
-            report["failures"].append({"workflow_run": run["id"], "error": str(error)})
-            print(f"Evaluation failed for {run['id']}: {error}", flush=True)
-    (workspace / "evaluation_batch.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+
+        key = (
+            record["source_workflow_run"],
+            record["source_workflow_attempt"],
+        )
+        saved[key] = record
+
+    runs = list_successful_runs(repository, now)
+    selected, counts = select_runs(runs, saved, now)
+
+    report = {
+        "checked_at_utc": now.isoformat(),
+        "window_days": [MIN_AGE_DAYS, MAX_AGE_DAYS],
+        "pending_min_age_days": PENDING_MIN_AGE_DAYS,
+        "recheck_hours": RECHECK_HOURS,
+        "batch_size": BATCH_SIZE,
+        "workflow_runs_fetched": len(runs),
+        **counts,
+        "results": [],
+        "failures": [],
+    }
+
+    print(
+        "Evaluation selection:",
+        json.dumps(counts),
+        flush=True,
     )
-    if not candidates:
-        print("No unevaluated or reference-pending runs in the 2–7 day window.")
+    print(
+        f"Selected {len(selected)} runs; maximum {BATCH_SIZE}.",
+        flush=True,
+    )
+
+    for run in selected:
+        try:
+            result = evaluate_one(
+                run,
+                repository,
+                destination,
+                workspace,
+            )
+
+            report["results"].append(result)
+
+            print(
+                "Prepared evaluation:",
+                result["run_id"],
+                flush=True,
+            )
+
+        except Exception as error:
+            report["failures"].append(
+                {
+                    "workflow_run": run["id"],
+                    "error": str(error),
+                }
+            )
+
+            print(
+                f"Evaluation failed for {run['id']}: {error}",
+                flush=True,
+            )
+
+    (workspace / "evaluation_batch.json").write_text(
+        json.dumps(report, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    if not selected:
+        print(
+            "No eligible new or pending runs need evaluation now."
+        )
+
     if report["failures"]:
-        # No commit happens on any batch failure. Logs/raw responses remain artifacts.
-        raise SystemExit("Evaluation batch failed; see evaluation_batch.json.")
+        # Keep the existing policy: no publication on batch failure.
+        raise SystemExit(
+            "Evaluation batch failed; see evaluation_batch.json."
+        )
 
 
 if __name__ == "__main__":
