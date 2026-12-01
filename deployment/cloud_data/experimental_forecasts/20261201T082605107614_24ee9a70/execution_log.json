@@ -1,17 +1,17 @@
 {
-  "run_id": "20261201T075028904022_20ed3cef",
+  "run_id": "20261201T082605107614_24ee9a70",
   "mode": "experimental_mixed_source",
-  "started_at_utc": "2026-12-01T07:50:28.904022+00:00",
+  "started_at_utc": "2026-12-01T08:26:05.107614+00:00",
   "status": "success",
-  "generated_at_utc": "2026-12-01T07:50:36.287649+00:00",
-  "input_cutoff_utc": "2026-12-01T06:00:00+00:00",
+  "generated_at_utc": "2026-12-01T08:26:12.996077+00:00",
+  "input_cutoff_utc": "2026-12-01T07:00:00+00:00",
   "source_transition_utc": "2026-11-15T09:00:00+00:00",
-  "snapshot": "data/recent_inputs/20261201T075028939929_de3da5f4/recent_hourly_inputs.csv",
-  "history_rows": 9487,
+  "snapshot": "data/recent_inputs/20261201T082605145950_28b0e309/recent_hourly_inputs.csv",
+  "history_rows": 9488,
   "forecast_rows": 24,
   "baseline_rows": 48,
-  "input_history_sha256": "82c3f78591f831bc298bfba621b605a4ebdadb6fb834312dd47dcb78b9cae6eb",
-  "snapshot_sha256": "0009c96b1a5ec12062dc554d500f758899cd2bbc330105e066de76a53a57124a",
+  "input_history_sha256": "2bc5c95ba83f319eb7de2509647d7f79f3cab6f4e869d9e1647ae030091f0d5b",
+  "snapshot_sha256": "ffa7d57e9170fffbd0f928c2d8775fb61d2371a99ce6de88df22a32642e4240e",
   "evaluation_plan_sha256": "a775d8b9ad01762098f32323a976be7596012bad3a800e08f2edd04f6c4a8798",
   "selected_models": {
     "us_aqi": {
@@ -48,5 +48,5 @@
     }
   },
   "accuracy_with_recent_inputs_established": false,
-  "completed_at_utc": "2026-12-01T07:50:36.500418+00:00"
+  "completed_at_utc": "2026-12-01T08:26:13.232258+00:00"
 }
