@@ -579,4 +579,15 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except requests.exceptions.Timeout as error:
+        print(
+            f"Reference API timed out after retries: {error}",
+            flush=True,
+        )
+        print(
+            "Evaluation deferred. No scores produced for this attempt.",
+            flush=True,
+        )
+        raise SystemExit(75) from error
