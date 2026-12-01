@@ -18,6 +18,7 @@ TEST_DIR = DATA_DIR / "evaluation/final_test_20261121T112620710620"
 EDA_DIR = DATA_DIR / "eda/training"
 EXPERIMENT_DIR = DATA_DIR / "experimental_forecasts"
 CLOUD_DIR = BASE_DIR / "cloud_data" / "experimental_forecasts"
+EVALUATED_DIR = BASE_DIR / "evaluated_runs"
 
 HISTORICAL_MODE = "retrospective_historical_demo"
 EXPERIMENTAL_MODE = "experimental_mixed_source"
@@ -157,6 +158,7 @@ def list_experimental_runs():
     paths = [
         *EXPERIMENT_DIR.glob("*/execution_log.json"),
         *CLOUD_DIR.glob("*/execution_log.json"),
+        *EVALUATED_DIR.glob("*/execution_log.json"),
     ]
     for path in sorted(paths, key=lambda item: item.parent.name, reverse=True):
         try:
@@ -175,6 +177,18 @@ def list_experimental_runs():
 
 
 def load_experimental(run_dir):
+    if run_dir.parent == EVALUATED_DIR:
+        publication = read_json(run_dir / "publication.json")
+        if publication["run_id"] != run_dir.name:
+            raise ValueError("Evaluated publication run ID differs.")
+        for name in ("forecast.csv", "baseline_predictions.csv", "execution_log.json"):
+            if name not in publication["files"]:
+                raise ValueError("Missing evaluated forecast checksum.")
+        for name, digest in publication["files"].items():
+            target = (run_dir / name).resolve()
+            target.relative_to(run_dir.resolve())
+            if file_hash(target) != digest:
+                raise ValueError(f"Evaluated publication checksum mismatch: {name}")
     if run_dir.parent == CLOUD_DIR:
         publication = read_json(CLOUD_DIR.parent / "publication.json")
         if publication["run_id"] != run_dir.name:
@@ -471,7 +485,11 @@ def experimental_performance(run_dir):
 
     evaluation = load_evaluation(run_dir)
     if evaluation is None:
-        st.info("No completed evaluation matching these forecast files was found.")
+        st.info(
+            "No completed evaluation matching these forecast files was found. "
+            "For saved scores, select an evaluated archive run in the sidebar. "
+            "New forecasts are evaluated separately after their target hours have elapsed."
+        )
         return
 
     checked, _metadata, scores = evaluation
@@ -804,11 +822,17 @@ def main():
         run_dir = st.sidebar.selectbox(
             "Saved experimental run",
             runs,
-            format_func=lambda path: path.name,
+            format_func=lambda path: (
+                f"{path.name} — evaluated archive"
+                if path.parent == EVALUATED_DIR else path.name
+            ),
         )
         log, frame = load_experimental(run_dir)
         if run_dir.parent == CLOUD_DIR:
             st.caption("Source: published cloud workflow output.")
+        elif run_dir.parent == EVALUATED_DIR:
+            st.caption("Source: evaluated cloud forecast archive.")
+            st.info("This older forecast is retained for evaluation, not current conditions.")
         else:
             st.info("Bundled demonstration run; this is not the latest cloud feed.")
         show_period(
