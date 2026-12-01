@@ -1,5 +1,6 @@
 import argparse
 import json
+import time
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -23,7 +24,12 @@ CONTINUOUS = [
     "uv_index",
     "wind_speed_ms",
 ]
-METRICS = [*CONTINUOUS, "rain_probability", "wind_direction_deg"]
+
+METRICS = [
+    *CONTINUOUS,
+    "rain_probability",
+    "wind_direction_deg",
+]
 
 WEATHER = {
     "temperature_2m": "temperature_c",
@@ -65,38 +71,65 @@ def read_predictions(path, generated_column):
         generated_column,
     ):
         frame[column] = pd.to_datetime(
-            frame[column], utc=True, errors="raise"
+            frame[column],
+            utc=True,
+            errors="raise",
         )
-        if frame[column].isna().any():
-            raise ValueError(f"Missing timestamps in {path.name}: {column}")
 
-    if not frame["forecast_mode"].eq("experimental_mixed_source").all():
-        raise ValueError(f"Unexpected forecast mode: {path.name}")
+        if frame[column].isna().any():
+            raise ValueError(
+                f"Missing timestamps in {path.name}: {column}"
+            )
+
+    if not frame["forecast_mode"].eq(
+        "experimental_mixed_source"
+    ).all():
+        raise ValueError(
+            f"Unexpected forecast mode: {path.name}"
+        )
 
     frame[METRICS] = frame[METRICS].apply(
-        pd.to_numeric, errors="raise"
+        pd.to_numeric,
+        errors="raise",
     )
 
-    required_finite = [*CONTINUOUS, "rain_probability"]
+    required_finite = [
+        *CONTINUOUS,
+        "rain_probability",
+    ]
+
     if not np.isfinite(
         frame[required_finite].to_numpy(dtype=float)
     ).all():
-        raise ValueError(f"Invalid predictions: {path.name}")
+        raise ValueError(
+            f"Invalid predictions: {path.name}"
+        )
 
-    if np.isinf(frame["wind_direction_deg"].to_numpy(float)).any():
+    if np.isinf(
+        frame["wind_direction_deg"].to_numpy(float)
+    ).any():
         raise ValueError("Infinite wind directions.")
 
     if not frame["rain_probability"].between(0, 1).all():
-        raise ValueError("Rain probabilities must be between zero and one.")
+        raise ValueError(
+            "Rain probabilities must be between zero and one."
+        )
 
     return frame
 
 
-def validate_horizons(frame, origin, generated, generated_column):
+def validate_horizons(
+    frame,
+    origin,
+    generated,
+    generated_column,
+):
     frame = frame.sort_values("horizon_hours")
 
     if frame["horizon_hours"].tolist() != list(range(1, 25)):
-        raise ValueError("Expected exactly one row per horizon 1–24.")
+        raise ValueError(
+            "Expected exactly one row per horizon 1–24."
+        )
 
     if not frame["prediction_time_utc"].eq(origin).all():
         raise ValueError("Input cutoffs differ.")
@@ -105,8 +138,10 @@ def validate_horizons(frame, origin, generated, generated_column):
         raise ValueError("Generation timestamps differ.")
 
     expected = origin + pd.to_timedelta(
-        frame["horizon_hours"].to_numpy(), unit="h"
+        frame["horizon_hours"].to_numpy(),
+        unit="h",
     )
+
     if not pd.DatetimeIndex(frame["valid_time_utc"]).equals(
         pd.DatetimeIndex(expected)
     ):
@@ -115,7 +150,14 @@ def validate_horizons(frame, origin, generated, generated_column):
     return frame.set_index("valid_time_utc")
 
 
-def fetch_reference(name, endpoint, variables, extra, times, output):
+def fetch_reference(
+    name,
+    endpoint,
+    variables,
+    extra,
+    times,
+    output,
+):
     params = {
         "latitude": 24.8607,
         "longitude": 67.0011,
@@ -126,14 +168,44 @@ def fetch_reference(name, endpoint, variables, extra, times, output):
         **extra,
     }
 
-    print(f"Fetching {name} references...", flush=True)
-    response = requests.get(
-        endpoint, params=params, timeout=(15, 120)
+    print(
+        f"Fetching {name} references...",
+        flush=True,
     )
 
+    # Retry connection failures and timeouts.
+    # HTTP errors and invalid response data still fail normally.
+    for attempt in range(1, 4):
+        try:
+            response = requests.get(
+                endpoint,
+                params=params,
+                timeout=(30, 120),
+            )
+            break
+
+        except (
+            requests.exceptions.Timeout,
+            requests.exceptions.ConnectionError,
+        ):
+            if attempt == 3:
+                raise
+
+            delay = 5 * attempt
+
+            print(
+                f"{name} reference request failed; "
+                f"retrying in {delay} seconds ({attempt}/3).",
+                flush=True,
+            )
+
+            time.sleep(delay)
+
     (output / f"{name}_response.json").write_text(
-        response.text, encoding="utf-8"
+        response.text,
+        encoding="utf-8",
     )
+
     save_json(
         output / f"{name}_request.json",
         {
@@ -148,40 +220,70 @@ def fetch_reference(name, endpoint, variables, extra, times, output):
     payload = response.json()
 
     if payload.get("error"):
-        raise ValueError(payload.get("reason", f"{name} API error."))
+        raise ValueError(
+            payload.get("reason", f"{name} API error.")
+        )
 
     if payload.get("utc_offset_seconds") != 0:
-        raise ValueError("Expected UTC reference timestamps.")
+        raise ValueError(
+            "Expected UTC reference timestamps."
+        )
 
     for variable in variables:
         if payload["hourly_units"].get(variable) != UNITS[variable]:
-            raise ValueError(f"Unexpected reference unit: {variable}")
+            raise ValueError(
+                f"Unexpected reference unit: {variable}"
+            )
 
     frame = pd.DataFrame(payload["hourly"])
+
     timestamps = pd.to_datetime(
-        frame.pop("time"), utc=True, errors="raise"
+        frame.pop("time"),
+        utc=True,
+        errors="raise",
     )
 
     if timestamps.isna().any() or timestamps.duplicated().any():
-        raise ValueError("Invalid reference timestamps.")
+        raise ValueError(
+            "Invalid reference timestamps."
+        )
 
     if not timestamps.eq(timestamps.dt.floor("h")).all():
-        raise ValueError("Reference timestamps are not hourly.")
+        raise ValueError(
+            "Reference timestamps are not hourly."
+        )
 
-    frame.index = pd.DatetimeIndex(timestamps, name="valid_time_utc")
-    frame = frame[list(variables)].rename(columns=variables)
-    frame = frame.apply(pd.to_numeric, errors="raise")
+    frame.index = pd.DatetimeIndex(
+        timestamps,
+        name="valid_time_utc",
+    )
+
+    frame = frame[list(variables)].rename(
+        columns=variables
+    )
+
+    frame = frame.apply(
+        pd.to_numeric,
+        errors="raise",
+    )
 
     if np.isinf(frame.to_numpy(float)).any():
-        raise ValueError("Infinite reference values.")
+        raise ValueError(
+            "Infinite reference values."
+        )
 
-    # Never score API values for target times outside the requested set.
+    # Never score API values outside the requested target times.
     return frame.reindex(times)
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--run", type=Path, default=DEFAULT_RUN)
+    parser.add_argument(
+        "--run",
+        type=Path,
+        default=DEFAULT_RUN,
+    )
+
     args = parser.parse_args()
     run_dir = args.run.resolve()
 
@@ -193,9 +295,14 @@ def main():
         for path in (forecast_path, baseline_path)
     }
 
-    forecast = read_predictions(forecast_path, "generated_at_utc")
+    forecast = read_predictions(
+        forecast_path,
+        "generated_at_utc",
+    )
+
     baselines = read_predictions(
-        baseline_path, "forecast_generated_at_utc"
+        baseline_path,
+        "forecast_generated_at_utc",
     )
 
     if forecast.empty:
@@ -206,20 +313,32 @@ def main():
     checked = pd.Timestamp.now(tz="UTC")
 
     if generated > checked or origin > generated:
-        raise ValueError("Invalid forecast generation or cutoff time.")
+        raise ValueError(
+            "Invalid forecast generation or cutoff time."
+        )
 
     predictions = {
         "selected_models": validate_horizons(
-            forecast, origin, generated, "generated_at_utc"
+            forecast,
+            origin,
+            generated,
+            "generated_at_utc",
         )
     }
 
-    if set(baselines["baseline"]) != {"persistence", "previous_day"}:
-        raise ValueError("Expected persistence and previous-day baselines.")
+    if set(baselines["baseline"]) != {
+        "persistence",
+        "previous_day",
+    }:
+        raise ValueError(
+            "Expected persistence and previous-day baselines."
+        )
 
     for method in ("persistence", "previous_day"):
         predictions[method] = validate_horizons(
-            baselines.loc[baselines["baseline"].eq(method)],
+            baselines.loc[
+                baselines["baseline"].eq(method)
+            ],
             origin,
             generated,
             "forecast_generated_at_utc",
@@ -233,9 +352,15 @@ def main():
     elapsed = targets <= checked
     ready_times = targets[prospective & elapsed]
 
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+    stamp = datetime.now(UTC).strftime(
+        "%Y%m%dT%H%M%S%f"
+    )
+
     output = run_dir / "evaluations" / stamp
-    output.mkdir(parents=True, exist_ok=False)
+    output.mkdir(
+        parents=True,
+        exist_ok=False,
+    )
 
     timing = pd.DataFrame(
         {
@@ -245,7 +370,11 @@ def main():
             "target_elapsed": elapsed,
         }
     )
-    timing.to_csv(output / "timing.csv", index=False)
+
+    timing.to_csv(
+        output / "timing.csv",
+        index=False,
+    )
 
     save_json(
         output / "evaluation_metadata.json",
@@ -267,12 +396,23 @@ def main():
     print("AgentWeather — Experimental Reference Evaluation")
     print("Forecast generated:", generated)
     print("Checked at:", checked)
-    print("Excluded by timing rule:", int((~prospective).sum()))
-    print("Prospective targets still in future:", int((prospective & ~elapsed).sum()))
-    print("Elapsed eligible targets:", len(ready_times))
+    print(
+        "Excluded by timing rule:",
+        int((~prospective).sum()),
+    )
+    print(
+        "Prospective targets still in future:",
+        int((prospective & ~elapsed).sum()),
+    )
+    print(
+        "Elapsed eligible targets:",
+        len(ready_times),
+    )
 
     if ready_times.empty:
-        print("\nPENDING: no eligible target intervals have ended.")
+        print(
+            "\nPENDING: no eligible target intervals have ended."
+        )
         print("No API requests were needed.")
         print("Saved timing report:", output)
         return
@@ -295,13 +435,18 @@ def main():
         "cams",
         "https://air-quality-api.open-meteo.com/v1/air-quality",
         AIR,
-        {"domains": "cams_global"},
+        {
+            "domains": "cams_global",
+        },
         ready_times,
         output,
     )
 
     reference = weather.join(air)
-    reference.to_csv(output / "reference_values.csv")
+
+    reference.to_csv(
+        output / "reference_values.csv"
+    )
 
     # Preserve missing rainfall; missing is not a dry event.
     reference["rain_probability"] = np.where(
@@ -315,8 +460,11 @@ def main():
 
     for metric in METRICS:
         actual = reference[metric].to_numpy(float)
+
         predicted = {
-            method: frame.loc[ready_times, metric].to_numpy(float)
+            method: frame.loc[
+                ready_times, metric
+            ].to_numpy(float)
             for method, frame in predictions.items()
         }
 
@@ -328,12 +476,15 @@ def main():
 
         if metric == "wind_direction_deg":
             speed = reference["wind_speed_ms"].to_numpy(float)
+
             usable &= np.isfinite(speed) & (speed > 0)
 
             # Use a common non-calm subset for all compared methods.
             for frame in predictions.values():
                 usable &= (
-                    frame.loc[ready_times, "wind_speed_ms"].to_numpy(float) > 0
+                    frame.loc[
+                        ready_times, "wind_speed_ms"
+                    ].to_numpy(float) > 0
                 )
 
         for method, values in predicted.items():
@@ -349,8 +500,12 @@ def main():
                 "metric": metric,
                 "method": method,
                 "eligible_elapsed_hours": len(ready_times),
-                "reference_pending_hours": int((~reference_available).sum()),
-                "excluded_other_hours": int((reference_available & ~usable).sum()),
+                "reference_pending_hours": int(
+                    (~reference_available).sum()
+                ),
+                "excluded_other_hours": int(
+                    (reference_available & ~usable).sum()
+                ),
                 "scored_hours": count,
                 "mae": np.nan,
                 "rmse": np.nan,
@@ -359,10 +514,16 @@ def main():
 
             if count:
                 if metric == "rain_probability":
-                    row["brier_score"] = float(np.mean(selected**2))
+                    row["brier_score"] = float(
+                        np.mean(selected**2)
+                    )
                 else:
-                    row["mae"] = float(np.abs(selected).mean())
-                    row["rmse"] = float(np.sqrt(np.mean(selected**2)))
+                    row["mae"] = float(
+                        np.abs(selected).mean()
+                    )
+                    row["rmse"] = float(
+                        np.sqrt(np.mean(selected**2))
+                    )
 
             score_rows.append(row)
 
@@ -375,24 +536,46 @@ def main():
                         "reference": actual[index],
                         "prediction": values[index],
                         "scored": bool(usable[index]),
-                        "error": error[index] if usable[index] else np.nan,
+                        "error": (
+                            error[index]
+                            if usable[index]
+                            else np.nan
+                        ),
                     }
                 )
 
     scores = pd.DataFrame(score_rows)
-    scores.to_csv(output / "scores.csv", index=False)
+
+    scores.to_csv(
+        output / "scores.csv",
+        index=False,
+    )
+
     pd.DataFrame(detail_rows).to_csv(
-        output / "comparison_by_target.csv", index=False
+        output / "comparison_by_target.csv",
+        index=False,
     )
 
     print("\nReference comparison:")
     print(scores.round(4).to_string(index=False))
     print("\nSaved to:", output)
     print("Missing references remain pending.")
-    print("Scores compare with reanalysis/model estimates, not station truth.")
-    print("Wind errors are angular degrees; rain uses Brier score.")
-    print("These scores summarize one run, not established reliability.")
-    print("No models fitted, predictions changed or Hopsworks uploads.")
+    print(
+        "Scores compare with reanalysis/model estimates, "
+        "not station truth."
+    )
+    print(
+        "Wind errors are angular degrees; "
+        "rain uses Brier score."
+    )
+    print(
+        "These scores summarize one run, "
+        "not established reliability."
+    )
+    print(
+        "No models fitted, predictions changed "
+        "or Hopsworks uploads."
+    )
 
 
 if __name__ == "__main__":
