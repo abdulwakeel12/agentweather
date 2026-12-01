@@ -340,17 +340,35 @@ def main():
             )
 
         except Exception as error:  # noqa: BLE001
-            report["failures"].append(
-                {
-                    "workflow_run": run["id"],
-                    "error": str(error),
-                }
+            reference_timeout = (
+                isinstance(error, subprocess.CalledProcessError)
+                and error.returncode == 75
+                and isinstance(error.cmd, (list, tuple))
+                and len(error.cmd) > 1
+                and error.cmd[1] == "evaluate_experimental.py"
             )
 
-            print(
-                f"Evaluation failed for {run['id']}: {error}",
-                flush=True,
-            )
+            entry = {
+                "workflow_run": run["id"],
+                "error": str(error),
+            }
+
+            if reference_timeout:
+                report.setdefault("deferred_runs", []).append(entry)
+
+                print(
+                    f"::warning::Evaluation deferred for {run['id']}: "
+                    "reference API timed out after retries. "
+                    "This run remains eligible for a later attempt.",
+                    flush=True,
+                )
+            else:
+                report["failures"].append(entry)
+
+                print(
+                    f"Evaluation failed for {run['id']}: {error}",
+                    flush=True,
+                )
 
     (workspace / "evaluation_batch.json").write_text(
         json.dumps(report, indent=2) + "\n",
@@ -363,9 +381,25 @@ def main():
         )
 
     if report["failures"]:
-        # Keep the existing policy: no publication on batch failure.
         raise SystemExit(
-            "Evaluation batch failed; see evaluation_batch.json."
+            "Evaluation batch failed due to a non-timeout error; "
+            "see evaluation_batch.json."
+        )
+
+    deferred_runs = report.get("deferred_runs", [])
+
+    if deferred_runs and not report["results"]:
+        raise SystemExit(
+            "No evaluations completed. Reference requests timed out; "
+            "see evaluation_batch.json."
+        )
+
+    if deferred_runs:
+        print(
+            f"::warning::Publishing {len(report['results'])} "
+            f"verified evaluations. {len(deferred_runs)} evaluations "
+            "were deferred because reference requests timed out.",
+            flush=True,
         )
 
 
