@@ -21,7 +21,7 @@ def read_json(path):
 
 
 def timestamp(value):
-    result = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    result = datetime.fromisoformat(value)
     if result.tzinfo is None:
         raise ValueError("Timestamp must include a timezone.")
     return result.astimezone(UTC)
@@ -339,7 +339,7 @@ def main():
                 flush=True,
             )
 
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001
             report["failures"].append(
                 {
                     "workflow_run": run["id"],
