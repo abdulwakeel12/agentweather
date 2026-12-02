@@ -173,7 +173,30 @@ def list_experimental_runs():
                 runs.append(path.parent)
         except ERRORS:
             continue
-    return runs
+    return sorted(
+        runs,
+        key=lambda path: pd.Timestamp(
+            read_json(path / "execution_log.json")["generated_at_utc"]
+        ),
+        reverse=True,
+    )
+
+
+def forecast_label(path, latest_run):
+    log = read_json(path / "execution_log.json")
+    timestamp = pd.Timestamp(log["generated_at_utc"])
+    if pd.isna(timestamp) or timestamp.tzinfo is None:
+        raise ValueError("Forecast generation time must contain a timezone.")
+    label = timestamp.tz_convert("Asia/Karachi").strftime(
+        "%d %b %Y, %I:%M:%S %p PKT"
+    )
+    if path == latest_run:
+        label += " — Latest"
+    if path.parent == EVALUATED_DIR:
+        label += " — Evaluated archive"
+    elif path.parent == EXPERIMENT_DIR:
+        label += " — Demo archive"
+    return label
 
 
 def load_experimental(run_dir):
@@ -700,7 +723,7 @@ def historical_analysis():
     st.caption("Historical training summaries, not current observations.")
 
 
-def show_period(frame, origin, generated, experimental):
+def show_period(frame, origin, generated, experimental, archived=False):
     first = frame["valid_time_utc"].iloc[0]
     last = frame["valid_time_utc"].iloc[-1]
     st.write(f"**Prediction period:** {format_time(first)} to {format_time(last)}")
@@ -719,14 +742,22 @@ def show_period(frame, origin, generated, experimental):
         )
         if age_hours < 0:
             raise ValueError("Forecast generation time is in the future.")
-        if age_hours > 3:
+        if archived:
+            st.info(
+                "Archived forecast — retained for review and accuracy comparisons. "
+                "Its age does not indicate a problem with the latest forecast."
+            )
+        if not archived and age_hours > 3:
             st.warning(
                 "Stale results: this forecast was generated more than 3 hours ago. "
                 "A newer forecast has not been published here. "
                 "This freshness threshold is a display rule, not an accuracy test."
             )
         if now > last:
-            st.warning("This saved prediction period has ended.")
+            if archived:
+                st.caption("This archived prediction period has ended.")
+            else:
+                st.warning("This saved prediction period has ended.")
         else:
             st.caption(
                 "This is a saved experimental forecast. Refresh reads files; "
@@ -759,7 +790,7 @@ def main():
 
     st.sidebar.title("AgentWeather")
     mode = st.sidebar.radio(
-        "Data view", ["Historical demo", "Experimental recent inputs"]
+        "Data view", ["Historical demo", "Experimental recent inputs"], index=1
     )
     page = st.sidebar.radio(
         "Explore",
@@ -819,24 +850,26 @@ def main():
             )
             return
 
+        latest_run = runs[0]
         run_dir = st.sidebar.selectbox(
-            "Saved experimental run",
+            "Forecast date and time",
             runs,
-            format_func=lambda path: (
-                f"{path.name} — evaluated archive"
-                if path.parent == EVALUATED_DIR else path.name
-            ),
+            index=0,
+            format_func=lambda path: forecast_label(path, latest_run),
+            help="Dates show when forecasts were generated in Pakistan time. "
+            "Choose older forecasts to view their saved accuracy comparisons.",
         )
+        archived = run_dir != latest_run or run_dir.parent != CLOUD_DIR
         log, frame = load_experimental(run_dir)
         if run_dir.parent == CLOUD_DIR:
             st.caption("Source: published cloud workflow output.")
         elif run_dir.parent == EVALUATED_DIR:
             st.caption("Source: evaluated cloud forecast archive.")
-            st.info("This older forecast is retained for evaluation, not current conditions.")
         else:
             st.info("Bundled demonstration run; this is not the latest cloud feed.")
         show_period(
-            frame, log["input_cutoff_utc"], log["generated_at_utc"], True
+            frame, log["input_cutoff_utc"], log["generated_at_utc"], True,
+            archived=archived,
         )
 
         if page == "Weather Overview":
