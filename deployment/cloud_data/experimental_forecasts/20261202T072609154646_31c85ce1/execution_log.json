@@ -1,7 +1,7 @@
 {
-  "run_id": "20261202T062613138531_6213b498",
+  "run_id": "20261202T072609154646_31c85ce1",
   "mode": "experimental_mixed_source",
-  "started_at_utc": "2026-12-02T06:26:13.138531+00:00",
+  "started_at_utc": "2026-12-02T07:26:09.154646+00:00",
   "status": "success",
   "orchestrator": "langgraph",
   "monitoring_status": "review_distribution_changes",
@@ -12,40 +12,40 @@
     {
       "node": "monitor_inputs",
       "status": "warning",
-      "timestamp_utc": "2026-12-02T06:26:13.974263+00:00",
+      "timestamp_utc": "2026-12-02T07:26:10.054980+00:00",
       "message": "Quality passed; distribution flags: humidity_pct. Continue with fixed models; no retraining."
     },
     {
       "node": "forecast",
       "status": "success",
-      "timestamp_utc": "2026-12-02T06:26:22.423028+00:00",
+      "timestamp_utc": "2026-12-02T07:26:18.431817+00:00",
       "message": "Generated and validated 24 forecast rows."
     },
     {
       "node": "alert_policy",
       "status": "success",
-      "timestamp_utc": "2026-12-02T06:26:22.424476+00:00",
+      "timestamp_utc": "2026-12-02T07:26:18.433171+00:00",
       "message": "Experimental alerts disabled; no notifications sent."
     },
     {
       "node": "report",
       "status": "success",
-      "timestamp_utc": "2026-12-02T06:26:22.425830+00:00",
+      "timestamp_utc": "2026-12-02T07:26:18.434374+00:00",
       "message": "Saved experimental report."
     }
   ],
   "report_method": "deterministic_template",
   "alerts_status": "disabled",
   "notifications_sent": false,
-  "generated_at_utc": "2026-12-02T06:26:22.426241+00:00",
-  "input_cutoff_utc": "2026-12-02T05:00:00+00:00",
+  "generated_at_utc": "2026-12-02T07:26:18.434803+00:00",
+  "input_cutoff_utc": "2026-12-02T06:00:00+00:00",
   "source_transition_utc": "2026-11-15T09:00:00+00:00",
-  "snapshot": "data/recent_inputs/20261202T062613191812_a6b49694/recent_hourly_inputs.csv",
-  "history_rows": 9510,
+  "snapshot": "data/recent_inputs/20261202T072609206450_7786cf89/recent_hourly_inputs.csv",
+  "history_rows": 9511,
   "forecast_rows": 24,
   "baseline_rows": 48,
-  "input_history_sha256": "638cd49c5de419e891e148b372b8822cf607bacb2b81f8ba6c38ff708b036efe",
-  "snapshot_sha256": "825ed4c0eff4085319631f79d97787699e1549d859c4afe85ef113aabdccfd86",
+  "input_history_sha256": "ea4b64002250907eae68b858a37382353da3f30158cfa89b0ed3002abb9e664c",
+  "snapshot_sha256": "23d74ebbac48341f28a313008adb7e7dd0f2de533450a81c019263613db3e045",
   "evaluation_plan_sha256": "a775d8b9ad01762098f32323a976be7596012bad3a800e08f2edd04f6c4a8798",
   "selected_models": {
     "us_aqi": {
@@ -82,5 +82,5 @@
     }
   },
   "accuracy_with_recent_inputs_established": false,
-  "completed_at_utc": "2026-12-02T06:26:22.762879+00:00"
+  "completed_at_utc": "2026-12-02T07:26:18.751671+00:00"
 }
