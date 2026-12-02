@@ -17,6 +17,9 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 SUPERVISED_DIR = DATA_DIR / "supervised"
 
+REMOTE_TABLES = None
+DATA_PROVENANCE = {"source": "local_csv"}
+
 METRICS = [
     "us_aqi",
     "temperature_c",
@@ -65,7 +68,12 @@ def load_split(name, start, end):
 
     for suffix in ("X", "y"):
         path = SUPERVISED_DIR / f"{name}_{suffix}.csv"
-        df = pd.read_csv(path)
+
+        if REMOTE_TABLES is None:
+            df = pd.read_csv(path)
+        else:
+            df = REMOTE_TABLES[(name, suffix)].reset_index()
+
         df["hour_utc"] = pd.to_datetime(
             df["hour_utc"], utc=True, errors="raise"
         )
@@ -74,8 +82,12 @@ def load_split(name, start, end):
         expected = pd.date_range(
             start, end, inclusive="left", freq="h", tz="UTC"
         )
+        df.index = df.index.astype(expected.dtype)
+
         if not df.index.equals(expected):
-            raise ValueError(f"Unexpected timestamps in {path.name}.")
+            raise ValueError(
+                f"Unexpected timestamps in {name}_{suffix}."
+            )
 
         frames.append(df)
 
@@ -85,6 +97,7 @@ def load_split(name, start, end):
     for frame in (x, y):
         if not frame.columns.is_unique:
             raise ValueError(f"Duplicate columns in {name}.")
+
         if not np.isfinite(frame.to_numpy(dtype=float)).all():
             raise ValueError(f"Missing or invalid values in {name}.")
 
@@ -102,7 +115,10 @@ def load_training_data():
     if list(x_train.columns) != list(x_val.columns):
         raise ValueError("Feature columns differ between splits.")
 
-    if x_train.index.max() + pd.Timedelta(hours=24) >= x_val.index.min():
+    if (
+        x_train.index.max() + pd.Timedelta(hours=24)
+        >= x_val.index.min()
+    ):
         raise ValueError("Training targets overlap validation.")
 
     print(f"Training rows: {len(x_train)}")
@@ -121,10 +137,16 @@ def validate_score_table(table, rmse_column):
         zip(table["metric"], table["horizon_hours"], strict=True)
     )
 
-    if len(table) != len(expected_keys) or actual_keys != expected_keys:
-        raise ValueError("Comparison scores are incomplete or duplicated.")
+    if (
+        len(table) != len(expected_keys)
+        or actual_keys != expected_keys
+    ):
+        raise ValueError(
+            "Comparison scores are incomplete or duplicated."
+        )
 
     values = table[rmse_column].to_numpy(dtype=float)
+
     if not np.isfinite(values).all() or (values < 0).any():
         raise ValueError(f"Invalid values in {rmse_column}.")
 
@@ -164,6 +186,7 @@ def evaluate_predictions(actual, predictions):
     for metric in METRICS:
         for horizon in range(1, 25):
             column = f"{metric}_t_plus_{horizon}h"
+
             rows.append(
                 {
                     "metric": metric,
@@ -187,6 +210,7 @@ def create_run_directory(prefix):
 
 def model_metadata(x_train, x_val):
     return {
+        "training_data_provenance": DATA_PROVENANCE,
         "feature_columns": list(x_train.columns),
         "target_columns": TARGET_COLUMNS,
         "bounds": BOUNDS,
@@ -267,6 +291,7 @@ def train_ridge():
         baseline_rmse = float(baseline_means.loc[metric])
 
         selected_alphas[metric] = alpha
+
         prediction_parts.append(
             predictions_by_alpha[alpha][metric_columns(metric)]
         )
@@ -286,7 +311,9 @@ def train_ridge():
                 "ridge_mean_rmse": ridge_rmse,
                 "baseline_mean_rmse": baseline_rmse,
                 "provisional_choice": (
-                    "ridge" if ridge_rmse < baseline_rmse else "baseline"
+                    "ridge"
+                    if ridge_rmse < baseline_rmse
+                    else "baseline"
                 ),
             }
         )
@@ -296,7 +323,9 @@ def train_ridge():
     ).loc[:, TARGET_COLUMNS]
 
     summary = pd.DataFrame(summary_rows)
-    selected_scores = pd.concat(selected_score_parts, ignore_index=True)
+    selected_scores = pd.concat(
+        selected_score_parts, ignore_index=True
+    )
 
     comparison = selected_scores.merge(
         baseline[["metric", "horizon_hours", "mae", "rmse", "r2"]],
@@ -341,9 +370,18 @@ def train_ridge():
         run_dir / "candidate.joblib",
     )
 
-    scores.to_csv(run_dir / "all_raw_and_bounded_scores.csv", index=False)
-    summary.to_csv(run_dir / "selection_summary.csv", index=False)
-    comparison.to_csv(run_dir / "selected_comparison.csv", index=False)
+    scores.to_csv(
+        run_dir / "all_raw_and_bounded_scores.csv",
+        index=False,
+    )
+    summary.to_csv(
+        run_dir / "selection_summary.csv",
+        index=False,
+    )
+    comparison.to_csv(
+        run_dir / "selected_comparison.csv",
+        index=False,
+    )
     selected_predictions.to_csv(
         run_dir / "selected_ridge_validation_predictions.csv",
         index_label="hour_utc",
@@ -362,9 +400,16 @@ def train_random_forest(ridge_run):
         ridge_dir / "selected_ridge_validation_predictions.csv"
     )
     ridge_predictions["hour_utc"] = pd.to_datetime(
-        ridge_predictions["hour_utc"], utc=True, errors="raise"
+        ridge_predictions["hour_utc"],
+        utc=True,
+        errors="raise",
     )
-    ridge_predictions = ridge_predictions.set_index("hour_utc").sort_index()
+    ridge_predictions = ridge_predictions.set_index(
+        "hour_utc"
+    ).sort_index()
+    ridge_predictions.index = ridge_predictions.index.astype(
+        x_val.index.dtype
+    )
 
     if not ridge_predictions.index.equals(x_val.index):
         raise ValueError("Ridge validation timestamps differ.")
@@ -372,9 +417,9 @@ def train_random_forest(ridge_run):
     ridge_predictions = ridge_predictions[TARGET_COLUMNS]
 
     # Recalculate Ridge scores against the current validation targets.
-    ridge_scores = evaluate_predictions(y_val, ridge_predictions).rename(
-        columns={"rmse": "rmse_ridge"}
-    )
+    ridge_scores = evaluate_predictions(
+        y_val, ridge_predictions
+    ).rename(columns={"rmse": "rmse_ridge"})
 
     models = {}
     prediction_parts = []
@@ -417,14 +462,16 @@ def train_random_forest(ridge_run):
             }
         )
         .merge(
-            ridge_scores[["metric", "horizon_hours", "rmse_ridge"]],
+            ridge_scores[
+                ["metric", "horizon_hours", "rmse_ridge"]
+            ],
             on=["metric", "horizon_hours"],
             validate="one_to_one",
         )
         .merge(
-            baseline[["metric", "horizon_hours", "rmse"]].rename(
-                columns={"rmse": "rmse_baseline"}
-            ),
+            baseline[
+                ["metric", "horizon_hours", "rmse"]
+            ].rename(columns={"rmse": "rmse_baseline"}),
             on=["metric", "horizon_hours"],
             validate="one_to_one",
         )
@@ -443,12 +490,16 @@ def train_random_forest(ridge_run):
         .mean()
         .reindex(METRICS)
     )
-    summary["provisional_choice"] = summary[score_columns].idxmin(axis=1).map(
-        {
-            "rmse_rf": "random_forest",
-            "rmse_ridge": "ridge",
-            "rmse_baseline": "baseline",
-        }
+    summary["provisional_choice"] = (
+        summary[score_columns]
+        .idxmin(axis=1)
+        .map(
+            {
+                "rmse_rf": "random_forest",
+                "rmse_ridge": "ridge",
+                "rmse_baseline": "baseline",
+            }
+        )
     )
 
     print("\nMean validation RMSE across all 24 horizons:")
@@ -481,7 +532,9 @@ def train_random_forest(ridge_run):
             },
             "parameters": RF_PARAMETERS,
             "ridge_comparison_run": ridge_run,
-            "provisional_choices": summary.reset_index().to_dict("records"),
+            "provisional_choices": (
+                summary.reset_index().to_dict("records")
+            ),
         },
         run_dir / "candidate.joblib",
         compress=3,
@@ -491,8 +544,14 @@ def train_random_forest(ridge_run):
         run_dir / "validation_predictions.csv",
         index_label="hour_utc",
     )
-    raw_scores.to_csv(run_dir / "raw_validation_scores.csv", index=False)
-    comparison.to_csv(run_dir / "validation_comparison.csv", index=False)
+    raw_scores.to_csv(
+        run_dir / "raw_validation_scores.csv",
+        index=False,
+    )
+    comparison.to_csv(
+        run_dir / "validation_comparison.csv",
+        index=False,
+    )
     summary.to_csv(run_dir / "selection_summary.csv")
 
     print(f"\nCandidate and results saved to: {run_dir}")
@@ -501,6 +560,8 @@ def train_random_forest(ridge_run):
 
 
 def main():
+    global REMOTE_TABLES, DATA_PROVENANCE
+
     parser = argparse.ArgumentParser(
         description="Train AgentWeather classical forecasting candidates."
     )
@@ -513,12 +574,62 @@ def main():
         "--ridge-run",
         help="Existing Ridge folder name inside data/models.",
     )
+    parser.add_argument(
+        "--data-source",
+        choices=["local", "hopsworks"],
+        default="local",
+    )
+    parser.add_argument("--snapshot-manifest", type=Path)
+    parser.add_argument("--check-data-only", action="store_true")
     args = parser.parse_args()
 
-    if args.model == "random_forest" and not args.ridge_run:
+    if (
+        args.data_source == "hopsworks"
+        and args.snapshot_manifest is None
+    ):
+        parser.error("--snapshot-manifest is required for Hopsworks")
+
+    if (
+        args.data_source == "local"
+        and args.snapshot_manifest is not None
+    ):
+        parser.error(
+            "--snapshot-manifest requires --data-source hopsworks"
+        )
+
+    if (
+        args.model == "random_forest"
+        and not args.ridge_run
+        and not args.check_data_only
+    ):
         parser.error("--ridge-run is required for Random Forest.")
 
     try:
+        REMOTE_TABLES = None
+        DATA_PROVENANCE = {"source": "local_csv"}
+
+        if args.data_source == "hopsworks":
+            from hopsworks_training_data import load_snapshot
+
+            REMOTE_TABLES, DATA_PROVENANCE = load_snapshot(
+                args.snapshot_manifest,
+                BASE_DIR,
+            )
+
+        if args.check_data_only:
+            x_train, y_train, _x_val, _y_val = load_training_data()
+
+            print(
+                f"Feature columns: {x_train.shape[1]}; "
+                f"classical-model targets: {y_train.shape[1]}"
+            )
+            print(f"Data source: {DATA_PROVENANCE['source']}")
+            print(
+                "PASS: training data loaded and validated. "
+                "No models trained or replaced."
+            )
+            return
+
         if args.model == "random_forest":
             train_random_forest(args.ridge_run)
         else:
