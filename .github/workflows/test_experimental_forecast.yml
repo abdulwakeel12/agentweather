@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       model_source:
-        description: "Model source (registry is a manual test)"
+        description: "Model source (verified registry is the default)"
         required: true
-        default: github_release
+        default: hopsworks_registry
         type: choice
         options:
           - github_release
@@ -770,8 +770,8 @@ jobs:
           python -m pip check
           python -m pip freeze > cloud-test/installed-packages.txt
 
-      - name: Download and verify registry bundle for manual test
-        if: inputs.model_source == 'hopsworks_registry'
+      - name: Download and verify registry bundle
+        if: (inputs.model_source || 'hopsworks_registry') == 'hopsworks_registry'
         shell: bash
         env:
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
@@ -789,7 +789,7 @@ jobs:
 
       - name: Run experimental pipeline
         env:
-          AGENTWEATHER_MODEL_SOURCE: ${{ inputs.model_source || 'github_release' }}
+          AGENTWEATHER_MODEL_SOURCE: ${{ inputs.model_source || 'hopsworks_registry' }}
         shell: bash
         run: |
           set -o pipefail
@@ -797,7 +797,6 @@ jobs:
             | tee cloud-test/pipeline.log
 
       - name: Publish verified results to dashboard
-        if: inputs.model_source != 'hopsworks_registry'
         shell: bash
         run: |
           set -euo pipefail
