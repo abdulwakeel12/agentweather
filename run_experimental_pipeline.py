@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -130,7 +131,7 @@ def check_training_history(history, forecaster, transition):
     if transition <= end:
         raise ValueError("GFS must not replace SARIMAX training history.")
 
-    saved = read_history(DATA_DIR / "splits/train.csv")
+    saved = read_history(forecaster.project_dir / "data/splits/train.csv")
     reference = saved.loc[start:end, "temperature_c"]
     actual = history.loc[start:end, "temperature_c"]
     expected = pd.date_range(start, end, freq="h")
@@ -149,6 +150,29 @@ def check_training_history(history, forecaster, transition):
         raise ValueError("SARIMAX training-history verification failed.")
 
 
+def resolve_model_source():
+    source = os.environ.get("AGENTWEATHER_MODEL_SOURCE", "local_files")
+    if source in {"local_files", "github_release"}:
+        return BASE_DIR, {"source": source}
+    if source != "hopsworks_registry":
+        raise ValueError(f"Unknown model source: {source}")
+    bundle_id = "57cd718d97001c64ff796e051385176a771858302f0df24d1398df1659183aaf"
+    root = DATA_DIR / "registry_cache" / "selected_bundle_v1_57cd718d97001c64"
+    report = read_json(root / "registry_verification.json")
+    expected = {
+        "model_name": "agentweather_selected_forecast_bundle",
+        "model_version": 1,
+        "bundle_id": bundle_id,
+        "files_verified": 14,
+        "status": "files_verified_not_deployed",
+    }
+    if any(report.get(key) != value for key, value in expected.items()):
+        raise ValueError("Registry verification report does not match pinned bundle.")
+    if read_json(root / "evaluation_plan.json") != read_json(BASE_DIR / "evaluation_plan.json"):
+        raise ValueError("Registry plan differs from repository plan.")
+    return root, {"source": source, **expected}
+
+
 def run_pipeline():
     started = datetime.now(UTC)
     run_id = started.strftime("%Y%m%dT%H%M%S%f") + "_" + uuid4().hex[:8]
@@ -165,6 +189,9 @@ def run_pipeline():
     try:
         print("AgentWeather — Experimental Collection and Forecast Pipeline")
         print("Run:", run_id)
+        model_root, model_provenance = resolve_model_source()
+        log["model_provenance"] = model_provenance
+        print("Model source:", model_provenance["source"], flush=True)
 
         print("\nStep 1/4: Read continuous history", flush=True)
         previous, transition = load_previous_history()
@@ -248,7 +275,7 @@ def run_pipeline():
         print("Source transition:", transition)
         print("Continuous history rows:", len(history))
 
-        forecaster = AgentWeatherForecaster(project_dir=BASE_DIR)
+        forecaster = AgentWeatherForecaster(project_dir=model_root)
         check_training_history(history, forecaster, transition)
         print("SARIMAX training-history check: PASS", flush=True)
 
@@ -310,7 +337,7 @@ def run_pipeline():
                 "input_history_sha256": file_hash(history_path),
                 "snapshot_sha256": file_hash(snapshot_path),
                 "evaluation_plan_sha256": file_hash(
-                    BASE_DIR / "evaluation_plan.json"
+                    model_root / "evaluation_plan.json"
                 ),
                 "selected_models": forecaster.plan["selected_models"],
                 "accuracy_with_recent_inputs_established": False,
