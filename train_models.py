@@ -222,9 +222,13 @@ def model_metadata(x_train, x_val):
     }
 
 
-def train_ridge():
-    x_train, y_train, x_val, y_val = load_training_data()
-    baseline = load_baseline()
+def train_ridge(training_data=None, baseline=None, provenance=None):
+    if training_data is None:
+        training_data = load_training_data()
+    x_train, y_train, x_val, y_val = training_data
+    if baseline is None:
+        baseline = load_baseline()
+    validate_score_table(baseline, "rmse")
 
     models = {}
     predictions_by_alpha = {}
@@ -362,6 +366,9 @@ def train_ridge():
     joblib.dump(
         {
             **model_metadata(x_train, x_val),
+            "training_data_provenance": (
+                DATA_PROVENANCE if provenance is None else provenance
+            ),
             "pipelines_by_alpha": selected_models,
             "selected_alpha_by_metric": selected_alphas,
             "selection_rule": "mean validation RMSE across 24 horizons",
