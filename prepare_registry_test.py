@@ -1,6 +1,6 @@
 """Add an opt-in registry cloud test to the existing pipeline and workflow."""
-from pathlib import Path
 import shutil
+from pathlib import Path
 
 ROOT = Path.cwd()
 PIPELINE = ROOT / 'run_experimental_pipeline.py'
