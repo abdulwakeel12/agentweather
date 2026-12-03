@@ -1,0 +1,9 @@
+{
+  "project": "agentweather_wakeel12",
+  "model_name": "agentweather_selected_forecast_bundle",
+  "model_version": 1,
+  "bundle_id": "57cd718d97001c64ff796e051385176a771858302f0df24d1398df1659183aaf",
+  "archive_sha256": "5d562f1b94356f834cb1c466a6c42fc4f10e692cf8f62280f527b9e90aeca39d",
+  "manifest_sha256": "57cd718d97001c64ff796e051385176a771858302f0df24d1398df1659183aaf",
+  "deployed": false
+}
