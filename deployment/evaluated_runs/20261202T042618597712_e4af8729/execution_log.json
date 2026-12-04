@@ -1,0 +1,86 @@
+{
+  "run_id": "20261202T042618597712_e4af8729",
+  "mode": "experimental_mixed_source",
+  "started_at_utc": "2026-12-02T04:26:18.597712+00:00",
+  "status": "success",
+  "orchestrator": "langgraph",
+  "monitoring_status": "review_distribution_changes",
+  "flagged_metrics": [
+    "humidity_pct"
+  ],
+  "agent_events": [
+    {
+      "node": "monitor_inputs",
+      "status": "warning",
+      "timestamp_utc": "2026-12-02T04:26:19.661229+00:00",
+      "message": "Quality passed; distribution flags: humidity_pct. Continue with fixed models; no retraining."
+    },
+    {
+      "node": "forecast",
+      "status": "success",
+      "timestamp_utc": "2026-12-02T04:26:27.659319+00:00",
+      "message": "Generated and validated 24 forecast rows."
+    },
+    {
+      "node": "alert_policy",
+      "status": "success",
+      "timestamp_utc": "2026-12-02T04:26:27.660492+00:00",
+      "message": "Experimental alerts disabled; no notifications sent."
+    },
+    {
+      "node": "report",
+      "status": "success",
+      "timestamp_utc": "2026-12-02T04:26:27.661635+00:00",
+      "message": "Saved experimental report."
+    }
+  ],
+  "report_method": "deterministic_template",
+  "alerts_status": "disabled",
+  "notifications_sent": false,
+  "generated_at_utc": "2026-12-02T04:26:27.662021+00:00",
+  "input_cutoff_utc": "2026-12-02T03:00:00+00:00",
+  "source_transition_utc": "2026-11-15T09:00:00+00:00",
+  "snapshot": "data/recent_inputs/20261202T042618648169_a71530c4/recent_hourly_inputs.csv",
+  "history_rows": 9508,
+  "forecast_rows": 24,
+  "baseline_rows": 48,
+  "input_history_sha256": "eb0b61501a7f030196ac9051070dbddf4698356c0d097dbeca5340a55b6d3120",
+  "snapshot_sha256": "e09fa37f8e671d5c0923e64bd1a519238b2a331816d14dc8a28e13bd31c416e1",
+  "evaluation_plan_sha256": "a775d8b9ad01762098f32323a976be7596012bad3a800e08f2edd04f6c4a8798",
+  "selected_models": {
+    "us_aqi": {
+      "model": "random_forest",
+      "directory": "data/models/random_forest_20261120T135049251958"
+    },
+    "temperature_c": {
+      "model": "sarimax",
+      "directory": "data/models/sarimax_20261120T141127482438/temperature_c"
+    },
+    "precipitation_mm": {
+      "model": "lstm",
+      "directory": "data/models/lstm_20261120T175340139816/precipitation_mm"
+    },
+    "humidity_pct": {
+      "model": "lstm",
+      "directory": "data/models/lstm_20261120T175340139816/humidity_pct"
+    },
+    "uv_index": {
+      "model": "random_forest",
+      "directory": "data/models/random_forest_20261120T135049251958"
+    },
+    "wind_speed_ms": {
+      "model": "lstm",
+      "directory": "data/models/lstm_20261120T175340139816/wind_speed_ms"
+    },
+    "rain_probability": {
+      "model": "random_forest",
+      "directory": "data/models/rain_random_forest_20261120T190019747084"
+    },
+    "wind_direction_deg": {
+      "model": "ridge",
+      "directory": "data/models/wind_direction_ridge_20261120T191558239804"
+    }
+  },
+  "accuracy_with_recent_inputs_established": false,
+  "completed_at_utc": "2026-12-02T04:26:27.969550+00:00"
+}
