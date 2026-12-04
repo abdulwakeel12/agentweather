@@ -39,8 +39,9 @@ jobs:
           test -f config/retraining_schema.json || { echo 'Missing exported column schema'; exit 1; }
       - name: Install training dependencies
         run: |
-          python -m pip install "hopsworks==5.2.3" "scikit-learn==1.7.2" "pandas>=2.2,<3" "numpy>=1.26,<3" joblib python-dotenv requests --timeout 300 --retries 5
+          python -m pip install "hopsworks[python]==5.2.3" "scikit-learn==1.7.2" "pandas>=2.2,<3" "numpy>=1.26,<3" joblib python-dotenv requests --timeout 300 --retries 5
           python -m pip check
+          python -c "import pyarrow; import pyarrow.flight; import hsfs; print('Feature Store imports passed')"
           mkdir -p data/daily_retraining/environment
           python -m pip freeze > data/daily_retraining/environment/installed-packages.txt
       - name: Prepare references and train candidate
