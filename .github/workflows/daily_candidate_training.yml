@@ -1,0 +1,57 @@
+name: Daily Ridge Candidate Training
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-ridge-candidate-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    # Enable scheduled runs only after the first successful manual run.
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_DAILY_RETRAINING == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HOPSWORKS_HOST: eu-west.cloud.hopsworks.ai
+      HOPSWORKS_PROJECT: agentweather_wakeel12
+      HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+      PYTHONUNBUFFERED: '1'
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check configuration
+        shell: bash
+        run: |
+          test -n "$HOPSWORKS_API_KEY" || { echo 'Missing HOPSWORKS_API_KEY secret'; exit 1; }
+          test -f config/retraining_schema.json || { echo 'Missing exported column schema'; exit 1; }
+      - name: Install training dependencies
+        run: |
+          python -m pip install "hopsworks==5.2.3" "scikit-learn==1.7.2" "pandas>=2.2,<3" "numpy>=1.26,<3" joblib python-dotenv requests --timeout 300 --retries 5
+          python -m pip check
+          mkdir -p data/daily_retraining/environment
+          python -m pip freeze > data/daily_retraining/environment/installed-packages.txt
+      - name: Prepare references and train candidate
+        run: python run_daily_retraining.py
+      - name: Save candidate, data provenance and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-ridge-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            data/daily_retraining/
+            data/models/ridge_tuned_*/
+          if-no-files-found: warn
+          retention-days: 30
