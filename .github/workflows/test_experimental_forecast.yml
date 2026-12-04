@@ -787,9 +787,15 @@ jobs:
           cp data/registry_cache/selected_bundle_v1_57cd718d97001c64/registry_verification.json \
             cloud-test/registry_bundle_verification.json
 
+            - name: Test Groq fallback and logging
+        run: python test_groq_agents.py
+
       - name: Run experimental pipeline
         env:
           AGENTWEATHER_MODEL_SOURCE: ${{ inputs.model_source || 'hopsworks_registry' }}
+          AGENTWEATHER_GROQ_ENABLED: ${{ vars.AGENTWEATHER_GROQ_ENABLED || 'false' }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: openai/gpt-oss-20b
         shell: bash
         run: |
           set -o pipefail

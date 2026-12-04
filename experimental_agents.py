@@ -9,6 +9,7 @@ import pandas as pd
 from langgraph.graph import END, START, StateGraph
 
 from drift_agent import assess_drift
+from groq_editor import arrange_sentences
 
 
 class AgentState(TypedDict):
@@ -29,7 +30,6 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
 
         report = assess_drift(path)
 
-        # Reuse the screening algorithm with experimental provenance.
         report["mode"] = "experimental_mixed_source"
         report["agent_run_id"] = run_id
 
@@ -52,6 +52,7 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
         context["monitoring"] = report
 
         flagged = ", ".join(report["flagged_metrics"]) or "none"
+
         return (
             f"Quality passed; distribution flags: {flagged}. "
             "Continue with fixed models; no retraining."
@@ -84,8 +85,11 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
         origins = pd.to_datetime(
             frame["prediction_time_utc"], utc=True
         )
+
         if not origins.eq(origin).all():
-            raise ValueError("Forecast origin does not match inputs.")
+            raise ValueError(
+                "Forecast origin does not match inputs."
+            )
 
         metrics = [
             "temperature_c",
@@ -111,12 +115,31 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
             (values["humidity_pct"] > 100).any()
             or (values["rain_probability"] > 1).any()
         ):
-            raise ValueError("Humidity or probability exceeds bounds.")
+            raise ValueError(
+                "Humidity or probability exceeds bounds."
+            )
 
         context["forecast"] = frame
         return "Generated and validated 24 forecast rows."
 
     def alert_policy():
+        explanation, method = arrange_sentences(
+            [
+                "Experimental alerts are disabled; no notifications are sent.",
+                (
+                    "Recent-input accuracy and operational alert "
+                    "policies are not established."
+                ),
+                "Rain-probability calibration is not established.",
+            ],
+            role="alert_policy_explanation",
+            run_id=run_id,
+            log_path=run_dir / "llm_calls.jsonl",
+        )
+
+        context["alert_explanation"] = explanation
+        context["alert_editor"] = method
+
         save(
             "alert_policy.json",
             {
@@ -124,6 +147,8 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
                 "mode": "experimental_mixed_source",
                 "status": "disabled",
                 "thresholds_evaluated": False,
+                "explanation": explanation,
+                "editor": method,
                 "notifications_sent": False,
                 "reason": (
                     "Recent-input accuracy and operational alert "
@@ -131,7 +156,11 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
                 ),
             },
         )
-        return "Experimental alerts disabled; no notifications sent."
+
+        return (
+            "Experimental alerts disabled; no notifications sent. "
+            f"Explanation: {method['method']}."
+        )
 
     def report():
         frame = context["forecast"]
@@ -185,10 +214,76 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
             "",
             "Input monitoring: " + context["monitoring"]["status"],
             f"Flagged metrics: {flagged}",
-            "Seasonality and source changes can cause distribution differences.",
-            "Screening does not measure forecast accuracy or trigger retraining.",
-            "Alerts remain disabled. Report method: factual template; no LLM.",
+            (
+                "Seasonality and source changes can cause "
+                "distribution differences."
+            ),
+            (
+                "Screening does not measure forecast accuracy "
+                "or trigger retraining."
+            ),
+            (
+                "Alerts remain disabled. "
+                "Report method: factual template; no LLM."
+            ),
         ]
+
+        # Groq can reorder factual sentences, but cannot rewrite them.
+        first_fact = next(
+            index
+            for index, text in enumerate(lines)
+            if text.startswith("Temperature:")
+        )
+
+        last_fact = next(
+            index
+            for index, text in enumerate(lines)
+            if text.startswith("Individual-hour rain probabilities:")
+        )
+
+        arranged, report_editor = arrange_sentences(
+            lines[first_fact:last_fact + 1],
+            role="forecast_report",
+            run_id=run_id,
+            log_path=run_dir / "llm_calls.jsonl",
+        )
+
+        lines[first_fact:last_fact + 1] = arranged
+
+        lines[-1] = (
+            "Alerts remain disabled. Report method: "
+            + report_editor["method"]
+            + "; factual sentences rendered by code."
+        )
+
+        lines.extend(
+            [
+                "",
+                "Alert policy explanation:",
+                *context["alert_explanation"],
+            ]
+        )
+
+        save(
+            "report_metadata.json",
+            {
+                "agent_run_id": run_id,
+                "mode": "experimental_mixed_source",
+                "report_editor": report_editor,
+                "alert_editor": context["alert_editor"],
+                "notifications_sent": False,
+                "limitations": [
+                    (
+                        "LLM orders approved sentences only; "
+                        "it does not write free-form prose."
+                    ),
+                    (
+                        "No alert thresholds or deployment decisions "
+                        "are delegated to the LLM."
+                    ),
+                ],
+            },
+        )
 
         with (run_dir / "report.md").open(
             "x", encoding="utf-8"
