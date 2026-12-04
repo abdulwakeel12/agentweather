@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from datetime import UTC, date, datetime, timedelta
@@ -65,7 +66,26 @@ def command(script, arguments, log):
 
 
 def run(args):
-    dates = window(datetime.now(UTC).date())
+    resume_root = getattr(args, 'resume_root', None)
+    saved_snapshot = None
+    if resume_root is not None:
+        from sync_retraining_snapshot import read_snapshot
+        matches = list(resume_root.rglob('snapshot_manifest.json'))
+        if len(matches) != 1:
+            raise ValueError('Recovery artifact must contain exactly one snapshot_manifest.json.')
+        saved_snapshot = matches[0].parent
+        manifest, tables = read_snapshot(saved_snapshot)
+        schema_groups = json.loads(args.schema.read_text(encoding='utf-8-sig'))['groups']
+        for group in schema_groups:
+            if list(tables[f"{group['split']}_{group['kind']}"]) != group['columns']:
+                raise ValueError('Recovery columns differ from the committed schema.')
+        start = datetime.fromisoformat(manifest['train_start']).date() - timedelta(days=7)
+        end = datetime.fromisoformat(manifest['outcome_end_exclusive']).date()
+        dates = dict(reference_start=str(start), reference_end_inclusive=str(end - timedelta(days=1)),
+                     train_start=manifest['train_start'], validation_start=manifest['validation_start'],
+                     outcome_end_exclusive=manifest['outcome_end_exclusive'])
+    else:
+        dates = window(datetime.now(UTC).date())
     if args.plan:
         print(json.dumps(dict(**dates, reference_delay_days=7, automatic_promotion_allowed=False), indent=2))
         print('Plan only. No network requests, upload, training, or file changes.')
@@ -86,15 +106,26 @@ def run(args):
     before = set(models.glob('ridge_tuned_*'))
     exit_code = 0
     try:
-        command('backfill_retraining_references.py', ['--start', dates['reference_start'], '--end',
-                dates['reference_end_inclusive'], '--output', reference], output / 'download.log')
-        status['stage'] = 'prepare'
-        command('prepare_retraining_snapshot.py', ['--history', reference / 'history.csv',
-                '--train-start', dates['train_start'], '--validation-start', dates['validation_start'],
-                '--end', dates['outcome_end_exclusive'], '--source-kind', 'historical_reference',
-                '--schema-manifest', schema, '--output', snapshot], output / 'prepare.log')
-        status['stage'] = 'upload_and_verify'
-        command('sync_retraining_snapshot.py', ['--snapshot', snapshot, '--upload'], output / 'sync.log')
+        if saved_snapshot is not None:
+            status.update(stage='verify_recovered_snapshot', mode='recovery',
+                          recovered_snapshot_sha256=manifest['snapshot_sha256'],
+                          recovery_run_id=os.getenv('RECOVERY_RUN_ID'))
+            snapshot.mkdir()
+            # Copy only validated snapshot tables and manifest, never saved model binaries.
+            for filename in [*manifest['files'], 'snapshot_manifest.json']:
+                shutil.copy2(saved_snapshot / filename, snapshot / filename)
+            print('Recovery: skipping reference download and all inserts.', flush=True)
+            command('sync_retraining_snapshot.py', ['--snapshot', snapshot, '--verify-remote'], output / 'sync.log')
+        else:
+            command('backfill_retraining_references.py', ['--start', dates['reference_start'], '--end',
+                    dates['reference_end_inclusive'], '--output', reference], output / 'download.log')
+            status['stage'] = 'prepare'
+            command('prepare_retraining_snapshot.py', ['--history', reference / 'history.csv',
+                    '--train-start', dates['train_start'], '--validation-start', dates['validation_start'],
+                    '--end', dates['outcome_end_exclusive'], '--source-kind', 'historical_reference',
+                    '--schema-manifest', schema, '--output', snapshot], output / 'prepare.log')
+            status['stage'] = 'upload_and_verify'
+            command('sync_retraining_snapshot.py', ['--snapshot', snapshot, '--upload'], output / 'sync.log')
         status['stage'] = 'train_from_hopsworks'
         command('train_snapshot_ridge.py', ['--snapshot', snapshot], output / 'train.log')
         created = set(models.glob('ridge_tuned_*')) - before
@@ -138,6 +169,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--export-schema', type=Path, help='Original verified Hopsworks snapshot manifest.')
+    mode.add_argument('--resume-root', type=Path, help='Extracted artifact containing one saved snapshot; verify only, never insert.')
     mode.add_argument('--plan', action='store_true', help='Print rolling dates without performing work.')
     parser.add_argument('--schema', type=Path, default=ROOT / 'config/retraining_schema.json')
     args = parser.parse_args()

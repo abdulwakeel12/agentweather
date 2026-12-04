@@ -2,11 +2,23 @@ name: Daily Ridge Candidate Training
 
 on:
   workflow_dispatch:
+    inputs:
+      recovery_run_id:
+        description: 'Failed GitHub run ID (digits from its URL); blank for a fresh run'
+        type: string
+        required: false
+        default: ''
+      recovery_artifact:
+        description: 'Exact daily-ridge artifact name from that failed run; blank for fresh run'
+        type: string
+        required: false
+        default: ''
   schedule:
     - cron: '37 3 * * *'
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: daily-ridge-candidate-training
@@ -22,6 +34,8 @@ jobs:
       HOPSWORKS_HOST: eu-west.cloud.hopsworks.ai
       HOPSWORKS_PROJECT: agentweather_wakeel12
       HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+      RECOVERY_RUN_ID: ${{ inputs.recovery_run_id || '' }}
+      RECOVERY_ARTIFACT: ${{ inputs.recovery_artifact || '' }}
       PYTHONUNBUFFERED: '1'
       OMP_NUM_THREADS: '2'
       OPENBLAS_NUM_THREADS: '2'
@@ -35,6 +49,10 @@ jobs:
       - name: Check configuration
         shell: bash
         run: |
+          if [[ -n "$RECOVERY_RUN_ID" || -n "$RECOVERY_ARTIFACT" ]]; then
+            [[ "$RECOVERY_RUN_ID" =~ ^[0-9]+$ ]] || { echo 'Recovery run ID must contain digits only'; exit 1; }
+            [[ "$RECOVERY_ARTIFACT" =~ ^daily-ridge-${RECOVERY_RUN_ID}-[0-9]+$ ]] || { echo 'Artifact name must match the source run ID'; exit 1; }
+          fi
           test -n "$HOPSWORKS_API_KEY" || { echo 'Missing HOPSWORKS_API_KEY secret'; exit 1; }
           test -f config/retraining_schema.json || { echo 'Missing exported column schema'; exit 1; }
       - name: Install training dependencies
@@ -44,8 +62,22 @@ jobs:
           python -c "import pyarrow; import pyarrow.flight; import hsfs; print('Feature Store imports passed')"
           mkdir -p data/daily_retraining/environment
           python -m pip freeze > data/daily_retraining/environment/installed-packages.txt
+      - name: Download saved snapshot from earlier run
+        if: inputs.recovery_run_id != '' && github.event_name == 'workflow_dispatch'
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.recovery_artifact }}
+          run-id: ${{ inputs.recovery_run_id }}
+          github-token: ${{ github.token }}
+          path: recovery-artifact
       - name: Prepare references and train candidate
-        run: python run_daily_retraining.py
+        shell: bash
+        run: |
+          if [[ -n "$RECOVERY_RUN_ID" ]]; then
+            python run_daily_retraining.py --resume-root recovery-artifact
+          else
+            python run_daily_retraining.py
+          fi
       - name: Save candidate, data provenance and logs
         if: always()
         uses: actions/upload-artifact@v4
