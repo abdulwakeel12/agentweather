@@ -787,7 +787,7 @@ jobs:
           cp data/registry_cache/selected_bundle_v1_57cd718d97001c64/registry_verification.json \
             cloud-test/registry_bundle_verification.json
 
-            - name: Test Groq fallback and logging
+      - name: Test Groq fallback and logging
         run: python test_groq_agents.py
 
       - name: Run experimental pipeline
@@ -801,6 +801,7 @@ jobs:
           set -o pipefail
           python run_experimental_pipeline.py 2>&1 \
             | tee cloud-test/pipeline.log
+
 
       - name: Publish verified results to dashboard
         shell: bash
