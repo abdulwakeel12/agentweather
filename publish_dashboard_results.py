@@ -24,6 +24,31 @@ def timestamp(value):
     return result.astimezone(UTC)
 
 
+def validate_saved_report(report, metadata, run_id):
+    """Check the saved narrative and both editor records belong to this run."""
+    if (
+        not isinstance(metadata, dict)
+        or metadata.get("agent_run_id") != run_id
+        or metadata.get("mode") != "experimental_mixed_source"
+        or metadata.get("notifications_sent") is not False
+        or f"Run: {run_id}" not in report.splitlines()
+    ):
+        raise ValueError("Saved report does not match this experimental run.")
+    for key in ("report_editor", "alert_editor"):
+        editor = metadata.get(key)
+        if not isinstance(editor, dict) or editor.get("run_id") != run_id:
+            raise ValueError("Report editor belongs to a different run.")
+        method = editor.get("method")
+        if method not in ("groq_sentence_ordering", "deterministic_template"):
+            raise ValueError("Unknown saved report method.")
+        if method == "groq_sentence_ordering" and (
+            editor.get("request_sent") is not True
+            or editor.get("http_status") != 200
+            or editor.get("fallback_reason") is not None
+        ):
+            raise ValueError("Inconsistent Groq success metadata.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=Path, default=Path("data/experimental_forecasts"))
@@ -102,6 +127,20 @@ def main():
     if history_hash != log["input_history_sha256"]:
         raise ValueError("Input history checksum mismatch.")
 
+    # Older runs may lack both files; partial or mismatched reports fail validation.
+    report_names = ("report.md", "report_metadata.json")
+    present = [(run_dir / name).is_file() for name in report_names]
+    if any(present):
+        if not all(present):
+            raise ValueError("Saved report and metadata must both be present.")
+        report_bytes = (run_dir / "report.md").read_bytes()
+        metadata_bytes = (run_dir / "report_metadata.json").read_bytes()
+        validate_saved_report(
+            report_bytes.decode("utf-8"),
+            json.loads(metadata_bytes.decode("utf-8")), run_id,
+        )
+        files.update({"report.md": report_bytes, "report_metadata.json": metadata_bytes})
+
     destination = args.destination.resolve()
     if destination.name != "cloud_data" or destination.parent.name != "deployment":
         raise ValueError("Destination must be deployment/cloud_data.")
@@ -132,7 +171,7 @@ def main():
     )
     print("Prepared verified dashboard publication:", run_id)
     print("Forecast rows: 24; baseline rows: 48")
-    print("Only forecast, baselines, execution log and publication metadata included.")
+    print("Published files:", ", ".join(sorted(files)))
 
 
 if __name__ == "__main__":
