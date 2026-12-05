@@ -2,7 +2,7 @@
 
 Model estimates, not observations or current warnings.
 Accuracy with recent GFS inputs is not established.
-Run: 20261205T202701230679_cc37e16c
+Run: 20261205T203534688064_7f8c7b82
 Period: 06 Dec 2026, 01:00 to 07 Dec 2026, 00:00 PKT.
 
 Temperature: 23.7–28.7 °C.
