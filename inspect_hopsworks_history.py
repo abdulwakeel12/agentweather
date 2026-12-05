@@ -1,5 +1,6 @@
 """Inspect stored observation history without changing data."""
 
+import argparse
 import os
 from pathlib import Path
 
@@ -162,6 +163,9 @@ def inspect_source(name, frame, specification, expected, checked_at):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--air-quality-version", type=int, choices=(1, 2), default=1)
+    args = parser.parse_args()
     load_dotenv(BASE_DIR / ".env")
 
     required = (
@@ -179,6 +183,7 @@ def main():
         raise ValueError("Missing settings: " + ", ".join(missing))
 
     print("AgentWeather — Stored History Inspection")
+    print("Air-quality version:", args.air_quality_version, "(weather version remains 1)")
 
     project = hopsworks.login(
         host=settings["HOPSWORKS_HOST"],
@@ -195,7 +200,7 @@ def main():
         print(f"\nReading {specification['group']}...", flush=True)
         group = fs.get_feature_group(
             name=specification["group"],
-            version=1,
+            version=args.air_quality_version if name == "air_quality" else 1,
         )
         frames[name] = prepare_records(group.read(), specification)
 

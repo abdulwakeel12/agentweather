@@ -1,122 +1,67 @@
-import hashlib
+"""Read-only comparison of a prepared local batch with a chosen feature-group version."""
+import argparse
 import os
 from pathlib import Path
 
-import hopsworks
+import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
 
-from prepare_data import prepare_source
-
 BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR / ".env")
 
 
-def make_record_id(row):
-    identity = (
-        f"{row['source']}|"
-        f"{row['grid_latitude']:.6f}|"
-        f"{row['grid_longitude']:.6f}|"
-        f"{row['valid_time_utc'].isoformat()}"
-    )
-    return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+def verify_batch(remote, local):
+    """Compare every local field; permit unrelated older remote observations."""
+    if local.empty or local["record_id"].duplicated().any():
+        raise ValueError("Local batch is empty or has duplicate IDs.")
+    if not remote.columns.is_unique or not set(local.columns).issubset(remote.columns):
+        raise ValueError("Remote columns are missing or duplicated.")
+    if remote["record_id"].isna().any() or remote["record_id"].duplicated().any():
+        raise ValueError("Remote record IDs are missing or duplicated.")
+    missing = set(local["record_id"]) - set(remote["record_id"])
+    if missing:
+        raise ValueError(f"{len(missing)} local records are absent remotely. Inspect the materialization job; do not blindly reinsert.")
+    wanted = local.set_index("record_id").sort_index()
+    stored = remote.set_index("record_id").loc[wanted.index, wanted.columns].copy()
+    for column in wanted:
+        if column in ("valid_time_utc", "retrieved_at_utc"):
+            if pd.api.types.is_numeric_dtype(stored[column]):
+                raise ValueError(f"{column} returned as numeric; its timestamp unit must be verified.")
+            a = pd.to_datetime(stored[column], utc=True, errors="raise")
+            b = pd.to_datetime(wanted[column], utc=True, errors="raise")
+            if a.isna().any() or b.isna().any() or a.tolist() != b.tolist():
+                raise ValueError(f"Timestamp mismatch: {column}")
+        elif pd.api.types.is_numeric_dtype(wanted[column]):
+            a = pd.to_numeric(stored[column], errors="raise").to_numpy(dtype=float)
+            b = wanted[column].to_numpy(dtype=float)
+            if not np.isfinite(a).all() or not np.isfinite(b).all() or not np.allclose(a,b,rtol=1e-12,atol=1e-12):
+                raise ValueError(f"Numeric values differ: {column}")
+        elif stored[column].isna().any() or stored[column].astype(str).tolist() != wanted[column].astype(str).tolist():
+            raise ValueError(f"Stored values differ: {column}")
+    print(f"PASS: {len(local)} local records match all {len(local.columns)} columns, including both timestamps.")
+    print(f"Other remote records retained: {len(remote)-len(local)}")
 
 
 def main():
-    local = prepare_source("air_quality")
-    local["record_id"] = local.apply(make_record_id, axis=1)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", type=int, choices=(1,2), default=1)
+    args = parser.parse_args()
+    from upload_air_quality import prepare_batch
+    local = prepare_batch()
+    load_dotenv(BASE_DIR / ".env")
+    settings = {name: os.getenv(name, "").strip() for name in
+                ("HOPSWORKS_API_KEY", "HOPSWORKS_PROJECT", "HOPSWORKS_HOST")}
+    if not all(settings.values()):
+        raise ValueError("Missing Hopsworks settings.")
+    import hopsworks
 
-    required = (
-        "HOPSWORKS_API_KEY",
-        "HOPSWORKS_PROJECT",
-        "HOPSWORKS_HOST",
-    )
-    settings = {
-        name: os.getenv(name, "").strip()
-        for name in required
-    }
-
-    missing = [name for name, value in settings.items() if not value]
-    if missing:
-        print("Missing .env settings:", ", ".join(missing))
-        raise SystemExit(1)
-
-    project = hopsworks.login(
-        host=settings["HOPSWORKS_HOST"],
-        port=443,
-        project=settings["HOPSWORKS_PROJECT"],
-        api_key_value=settings["HOPSWORKS_API_KEY"],
-        engine="python",
-    )
-
-    fs = project.get_feature_store()
-    fg = fs.get_feature_group(
-        name="karachi_air_quality_estimates",
-        version=1,
-    )
-
-    print("\nReading saved records...")
-    remote = fg.read()
-
-    print(f"Local records: {len(local)}")
-    print(f"Hopsworks records: {len(remote)}")
-
-    columns = ["valid_time_utc", "retrieved_at_utc"]
-
-    print("\nReturned timestamp types:")
-    print(remote[columns].dtypes.to_string())
-
-    print("\nReturned values before conversion:")
-    print(remote[["record_id", *columns]].to_string(index=False))
-
-    # Do not guess the unit if the client returns numeric timestamps.
-    for column in columns:
-        if pd.api.types.is_numeric_dtype(remote[column]):
-            print(f"\n{column} was returned as a number.")
-            print("Stop here and share the output so we can verify its unit.")
-            raise SystemExit(1)
-
-        remote[column] = pd.to_datetime(
-            remote[column],
-            utc=True,
-            errors="raise",
-        )
-
-    if remote["record_id"].duplicated().any():
-        print("\nDuplicate record IDs found in Hopsworks.")
-        raise SystemExit(1)
-
-    comparison = local[["record_id", *columns]].merge(
-        remote[["record_id", *columns]],
-        on="record_id",
-        how="outer",
-        suffixes=("_local", "_hopsworks"),
-        indicator=True,
-        validate="one_to_one",
-    )
-
-    matched = comparison["_merge"].eq("both")
-    passed = matched.all()
-
-    print("\nTimestamp comparison:")
-    for column in columns:
-        same = (
-            matched
-            & comparison[f"{column}_local"].eq(
-                comparison[f"{column}_hopsworks"]
-            )
-        )
-        print(f"{column}: {same.sum()}/{len(comparison)} match")
-        passed = passed and same.all()
-
-    if not passed:
-        print("\nDifferences or records present in only one location:")
-        print(comparison.to_string(index=False))
-        print("\nNo data was changed. Share this output before proceeding.")
-        raise SystemExit(1)
-
-    print("\nVerification passed: both timestamps match the local CSV.")
-    print("No data was uploaded or changed.")
+    project = hopsworks.login(host=settings["HOPSWORKS_HOST"], port=443,
+        project=settings["HOPSWORKS_PROJECT"], api_key_value=settings["HOPSWORKS_API_KEY"], engine="python")
+    fg = project.get_feature_store().get_feature_group(
+        name="karachi_air_quality_estimates", version=args.version)
+    print(f"Reading version {args.version}; no upload or changes.")
+    verify_batch(fg.read(), local)
+    print("SUCCESS: read-only verification passed.")
 
 
 if __name__ == "__main__":

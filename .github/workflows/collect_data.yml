@@ -66,6 +66,9 @@ jobs:
           python -m pip install -r requirements.txt --timeout 300 --retries 10
           python -m pip check
 
+      - name: Test air-quality append checks
+        run: python test_air_quality_append.py
+
       - name: Collect data and build hourly dataset
         run: python run_pipeline.py
 
@@ -76,7 +79,20 @@ jobs:
         run: python prepare_data.py
 
       - name: Upload air quality to Hopsworks
-        run: python upload_air_quality.py
+        run: python upload_air_quality.py --version 2 --append-new
 
       - name: Upload weather to Hopsworks
         run: python upload_weather.py
+
+      - name: Preserve collected data and upload receipts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hourly-collection-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            data/weather_observations.csv
+            data/air_quality_estimates.csv
+            data/hourly_dataset.csv
+            data/ingestion_receipts/
+          if-no-files-found: warn
+          retention-days: 30
