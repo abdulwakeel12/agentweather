@@ -1,0 +1,97 @@
+name: Sync Forecast Ledger
+
+on:
+  workflow_run:
+    workflows: ["Test Experimental Forecast"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful Test Experimental Forecast GitHub run ID"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+# Serialize every ledger writer; do not run local uploads at the same time.
+concurrency:
+  group: agentweather-forecast-ledger
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.ENABLE_FORECAST_LEDGER == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HOPSWORKS_HOST: ${{ vars.HOPSWORKS_HOST }}
+      HOPSWORKS_PROJECT: ${{ vars.HOPSWORKS_PROJECT }}
+      HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Identify successful source run
+        id: source
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id || github.event.workflow_run.id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.request
+          run_id = os.environ['SOURCE_RUN_ID']
+          if not run_id.isdigit():
+              raise ValueError('Expected a numeric GitHub run ID.')
+          repo = os.environ['GITHUB_REPOSITORY']
+          url = f'https://api.github.com/repos/{repo}/actions/runs/{run_id}'
+          request = urllib.request.Request(url, headers={
+              'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+              'Accept': 'application/vnd.github+json',
+          })
+          with urllib.request.urlopen(request, timeout=30) as response:
+              run = json.load(response)
+          if (run['conclusion'] != 'success' or run['head_branch'] != 'main'
+              or run['head_repository']['full_name'] != repo
+              or run['path'] != '.github/workflows/test_experimental_forecast.yml'):
+              raise ValueError('Source must be a successful main-branch forecast run from this repository.')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as handle:
+              handle.write(f'run_id={run_id}\n')
+              handle.write(f'artifact=experimental-test-{run_id}-{run["run_attempt"]}\n')
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run_id }}
+          name: ${{ steps.source.outputs.artifact }}
+          path: ledger-source
+      - name: Install ledger dependencies
+        run: |
+          python -m pip install "hopsworks[python]==5.2.3" "pandas>=2.2,<3" "numpy>=1.26,<3" python-dotenv
+          python -m pip check
+          python -c "import hsfs; import pyarrow.flight"
+      - name: Test ledger checks
+        run: python test_forecast_ledger.py
+      - name: Validate source locally
+        run: python forecast_ledger.py --artifact-root ledger-source
+      - name: Upload and verify ledger
+        run: python forecast_ledger.py --artifact-root ledger-source --upload
+      - name: Save source and ledger receipt for recovery
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: forecast-ledger-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ledger-source/
+          if-no-files-found: warn
+          retention-days: 30
