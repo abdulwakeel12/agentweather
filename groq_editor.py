@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,16 +38,14 @@ def send_request(url, *, json, headers, timeout, allow_redirects):
         response = connection.getresponse()
         status = response.status
 
-        if status != 200:
-            return SimpleNamespace(status_code=status)
-
         raw = response.read(65537)
-
-        if len(raw) > 65536:
-            raise ValueError("Response too large")
+        truncated = len(raw) > 65536
+        raw = raw[:65536]
 
         return SimpleNamespace(
             status_code=status,
+            response_text=raw.decode("utf-8", errors="replace"),
+            response_truncated=truncated,
             json=lambda: json_module.loads(raw),
         )
 
@@ -66,6 +65,29 @@ def append_event(path, event):
     with path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(record, allow_nan=False) + "\n")
         handle.flush()
+
+
+def redact(value):
+    """Remove configured credentials and recognizable tokens from audit content."""
+    if isinstance(value, str):
+        for name, secret in os.environ.items():
+            if any(part in name.upper() for part in ("API_KEY", "TOKEN", "SECRET", "PASSWORD")) and len(secret) >= 8:
+                value = value.replace(secret, "[REDACTED]")
+        value = re.sub(r"(?i)Bearer\s+[^\s\"']+", "Bearer [REDACTED]", value)
+        return re.sub(r"\b(?:gsk_|sk-)[A-Za-z0-9_-]{8,}", "[REDACTED]", value)
+    if isinstance(value, dict):
+        return {key: redact(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [redact(item) for item in value]
+    return value
+
+
+def write_audit(path, info, audit, event, status):
+    """Keep full audit content out of public report metadata."""
+    record = redact({**info, **audit, "event": event, "status": status})
+    append_event(path, record)
+    if status == "failed" or info.get("fallback_reason") == "missing_api_key":
+        append_event(Path(path).with_name("llm_failures.jsonl"), record)
 
 
 def arrange_sentences(
@@ -112,13 +134,6 @@ def arrange_sentences(
         "fallback_reason": None,
     }
 
-    if not enabled or not key:
-        info["fallback_reason"] = (
-            "disabled" if not enabled else "missing_api_key"
-        )
-        append_event(log_path, {**info, "event": "skipped"})
-        return list(sentences), info
-
     payload = {
         "model": model,
         "temperature": 0,
@@ -154,7 +169,20 @@ def arrange_sentences(
         ],
     }
 
-    append_event(log_path, {**info, "event": "request_started"})
+    audit = {
+        "log_schema_version": 2,
+        "request_payload": payload,
+        "response_body": None,
+        "response_capture": "no_response_received",
+        "response_truncated": False,
+    }
+    if not enabled or not key:
+        info["fallback_reason"] = "disabled" if not enabled else "missing_api_key"
+        info["latency_ms"] = 0
+        write_audit(log_path, info, audit, "skipped", "skipped")
+        return list(sentences), info
+
+    write_audit(log_path, info, audit, "request_started", "started")
     started = time.monotonic()
     info["request_sent"] = True
 
@@ -171,13 +199,30 @@ def arrange_sentences(
         )
 
         info["http_status"] = response.status_code
+        body = getattr(response, "response_text", None)
+        if isinstance(body, str):
+            audit["response_body"] = body[:65536]
+            audit["response_capture"] = "http_body"
+            audit["response_truncated"] = bool(
+                getattr(response, "response_truncated", False) or len(body) > 65536
+            )
 
         if response.status_code != 200:
             info["fallback_reason"] = f"http_{response.status_code}"
             ordered = list(sentences)
 
         else:
+            if audit["response_truncated"]:
+                raise ValueError("Response too large")
             data = response.json()
+            if audit["response_body"] is None:
+                # Injected transports may provide parsed JSON instead of raw text.
+                encoded = json.dumps(data, ensure_ascii=False, allow_nan=False)
+                audit["response_body"] = encoded[:65536]
+                audit["response_capture"] = "parsed_json"
+                audit["response_truncated"] = len(encoded) > 65536
+                if audit["response_truncated"]:
+                    raise ValueError("Response too large")
             content = data["choices"][0]["message"]["content"]
 
             if not isinstance(content, str) or len(content) > 12000:
@@ -239,7 +284,7 @@ def arrange_sentences(
         (time.monotonic() - started) * 1000
     )
 
-    # Never log keys, headers, raw response bodies or exception messages.
-    append_event(log_path, {**info, "event": "completed"})
+    status = "success" if info["method"] == "groq_sentence_ordering" else "failed"
+    write_audit(log_path, info, audit, "completed", status)
 
     return ordered, info
