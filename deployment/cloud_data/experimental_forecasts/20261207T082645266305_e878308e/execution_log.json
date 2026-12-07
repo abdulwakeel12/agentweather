@@ -1,7 +1,7 @@
 {
-  "run_id": "20261207T072645791866_3ec6bfbc",
+  "run_id": "20261207T082645266305_e878308e",
   "mode": "experimental_mixed_source",
-  "started_at_utc": "2026-12-07T07:26:45.791866+00:00",
+  "started_at_utc": "2026-12-07T08:26:45.266305+00:00",
   "status": "success",
   "model_provenance": {
     "source": "hopsworks_registry",
@@ -22,40 +22,40 @@
     {
       "node": "monitor_inputs",
       "status": "warning",
-      "timestamp_utc": "2026-12-07T07:26:46.840818+00:00",
+      "timestamp_utc": "2026-12-07T08:26:46.158673+00:00",
       "message": "Quality passed; distribution flags: humidity_pct, us_aqi, pm2_5_ug_m3. Continue with fixed models; no retraining."
     },
     {
       "node": "forecast",
       "status": "success",
-      "timestamp_utc": "2026-12-07T07:26:53.007184+00:00",
+      "timestamp_utc": "2026-12-07T08:26:54.370408+00:00",
       "message": "Generated and validated 24 forecast rows."
     },
     {
       "node": "alert_policy",
       "status": "success",
-      "timestamp_utc": "2026-12-07T07:26:53.329085+00:00",
+      "timestamp_utc": "2026-12-07T08:26:54.878199+00:00",
       "message": "Experimental alerts disabled; no notifications sent. Explanation: groq_sentence_ordering."
     },
     {
       "node": "report",
       "status": "success",
-      "timestamp_utc": "2026-12-07T07:26:53.785764+00:00",
+      "timestamp_utc": "2026-12-07T08:26:55.622621+00:00",
       "message": "Saved experimental report."
     }
   ],
   "report_method": "deterministic_template",
   "alerts_status": "disabled",
   "notifications_sent": false,
-  "generated_at_utc": "2026-12-07T07:26:53.786167+00:00",
-  "input_cutoff_utc": "2026-12-07T06:00:00+00:00",
+  "generated_at_utc": "2026-12-07T08:26:55.623174+00:00",
+  "input_cutoff_utc": "2026-12-07T07:00:00+00:00",
   "source_transition_utc": "2026-11-15T09:00:00+00:00",
-  "snapshot": "data/recent_inputs/20261207T072645829580_fbf2167f/recent_hourly_inputs.csv",
-  "history_rows": 9631,
+  "snapshot": "data/recent_inputs/20261207T082645321727_f9e5b22e/recent_hourly_inputs.csv",
+  "history_rows": 9632,
   "forecast_rows": 24,
   "baseline_rows": 48,
-  "input_history_sha256": "b1c30a79a8dd70af555550268e171e616f16c28d417252f4a46eaf4cad38198a",
-  "snapshot_sha256": "deecce8e3f5764bb381417bc3ced9bf7008f5ae58a6ace8d10400be2a4097a3a",
+  "input_history_sha256": "0900fe0c59b51e7e59be9f950d828f503bf2607207a9193a733cc34ef8bb0b32",
+  "snapshot_sha256": "24623c49e1b930b7f9f37334dd17b3106c0735308371badf41bcc47b94fe7535",
   "evaluation_plan_sha256": "d3028ecc42caebfe1b4fd531e0e5afe98b2bf98c48eeb356be08b87deb6c730e",
   "selected_models": {
     "us_aqi": {
@@ -92,5 +92,5 @@
     }
   },
   "accuracy_with_recent_inputs_established": false,
-  "completed_at_utc": "2026-12-07T07:26:54.007578+00:00"
+  "completed_at_utc": "2026-12-07T08:26:55.952864+00:00"
 }
