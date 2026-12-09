@@ -2,16 +2,16 @@
 
 Model estimates, not observations or current warnings.
 Accuracy with recent GFS inputs is not established.
-Run: 20261209T002656447351_098e5e64
-Period: 09 Dec 2026, 05:00 to 10 Dec 2026, 04:00 PKT.
+Run: 20261209T012702507637_09632f99
+Period: 09 Dec 2026, 06:00 to 10 Dec 2026, 05:00 PKT.
 
-Temperature: 23.1–28.0 °C.
-Humidity: 53.3–77.2%.
-Wind speed: 2.2–5.4 m/s.
-Highest UV Index: 5.20.
-Modelled US AQI: 79.5–84.2.
+Temperature: 23.2–28.0 °C.
+Humidity: 54.0–78.4%.
+Wind speed: 2.2–5.5 m/s.
+Highest UV Index: 5.11.
+Modelled US AQI: 79.3–83.5.
 Total predicted precipitation: 0.10 mm.
-Individual-hour rain probabilities: 0.1% to 11.4%.
+Individual-hour rain probabilities: 0.1% to 15.3%.
 Rain-probability calibration is not established.
 Wind direction is omitted pending its display policy.
 
