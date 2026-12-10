@@ -1,0 +1,49 @@
+﻿name: Save Drift Events
+on:
+  workflow_run:
+    workflows: ["Test Experimental Forecast", "Review AQI Drift"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  save:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build drift batch from the originating run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$WORKFLOW" == "Review AQI Drift" ]]; then
+            artifact='aqi-drift-*'
+            filename='aqi_drift_*.json'
+          else
+            artifact="experimental-test-${RUN_ID}-${ATTEMPT}"
+            filename='monitoring.json'
+          fi
+          gh run download "$RUN_ID" --pattern "$artifact" --dir source
+          mapfile -d '' reports < <(find source -type f -name "$filename" -print0)
+          [[ ${#reports[@]} == 1 ]] || { echo "Expected one report; found ${#reports[@]}"; exit 1; }
+          python drift_log.py "${reports[0]}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drift-events-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          path: data/drift_log/*.jsonl
+          if-no-files-found: error
+          retention-days: 30
