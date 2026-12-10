@@ -1,4 +1,4 @@
-﻿name: Review AQI Drift
+name: Review AQI Drift
 
 on:
   workflow_run:
@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
@@ -44,3 +44,55 @@ jobs:
           path: data/monitoring/aqi_drift_*.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish AQI review to the dashboard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import base64
+          import json
+          import os
+          import subprocess
+          from datetime import datetime
+          from pathlib import Path
+
+          def timestamp(report):
+              value = datetime.fromisoformat(report["time_utc"])
+              if value.tzinfo is None:
+                  raise ValueError("Expected a timezone in the review timestamp")
+              return value
+
+          report_path, = Path("data/monitoring").glob("aqi_drift_*.json")
+          raw = report_path.read_bytes()
+          report = json.loads(raw)
+          if report["metric"] != "us_aqi" or report["drift_type"] != "model_error_review":
+              raise ValueError("Unexpected review format")
+          if not report.get("time_utc"):
+              print("No evaluated timestamp. Keeping the published review.")
+              raise SystemExit(0)
+
+          endpoint = "repos/" + os.environ["GITHUB_REPOSITORY"] + "/contents/deployment/aqi_drift_review.json"
+          for attempt in range(3):
+              current = json.loads(subprocess.check_output(["gh", "api", endpoint + "?ref=main"]))
+              existing = json.loads(base64.b64decode(current["content"]))
+              if report == existing or timestamp(report) <= timestamp(existing):
+                  print("Dashboard already contains this evaluation or one at least as recent.")
+                  break
+
+              payload = {
+                  "branch": "main",
+                  "sha": current["sha"],
+                  "message": "Publish latest AQI drift review",
+                  "content": base64.b64encode(raw).decode("ascii"),
+              }
+              result = subprocess.run(
+                  ["gh", "api", "--method", "PUT", endpoint, "--input", "-"],
+                  input=json.dumps(payload), text=True, capture_output=True,
+              )
+              if result.returncode == 0:
+                  print("Published dashboard review:", report["time_utc"])
+                  break
+              if "HTTP 409" not in result.stderr or attempt == 2:
+                  raise SystemExit(result.stderr)
+          PY
