@@ -1,14 +1,14 @@
 {
-  "agent_run_id": "20261210T142643818135_dfd50241",
+  "agent_run_id": "20261210T152700114560_89484939",
   "mode": "experimental_mixed_source",
   "report_editor": {
-    "call_id": "e735f41190ce4313a8fa90a45a65c3d7",
+    "call_id": "fc7eccd2d456457f9d7b35ce1c89a527",
     "agent": "forecast_report",
-    "run_id": "20261210T142643818135_dfd50241",
+    "run_id": "20261210T152700114560_89484939",
     "provider": "groq",
     "model": "openai/gpt-oss-20b",
     "prompt_version": 1,
-    "input_sha256": "44e0f8adb4ab771f80dcb3d1f08747643a116767edb05a9d09766842000bb944",
+    "input_sha256": "f18e8cc4fc57bc59a518d874b82fce8a2f4058f5c7b6e05f59cece7bdc296f3c",
     "request_sent": true,
     "method": "groq_sentence_ordering",
     "fallback_reason": null,
@@ -27,12 +27,12 @@
       "completion_tokens": 194,
       "total_tokens": 544
     },
-    "latency_ms": 468
+    "latency_ms": 563
   },
   "alert_editor": {
-    "call_id": "534c0e8bd5844653b777f1b8d8bbe9fd",
+    "call_id": "17964b06daaf43d4b8c91a2d040cbec9",
     "agent": "alert_policy_explanation",
-    "run_id": "20261210T142643818135_dfd50241",
+    "run_id": "20261210T152700114560_89484939",
     "provider": "groq",
     "model": "openai/gpt-oss-20b",
     "prompt_version": 1,
@@ -51,7 +51,7 @@
       "completion_tokens": 175,
       "total_tokens": 423
     },
-    "latency_ms": 427
+    "latency_ms": 537
   },
   "notifications_sent": false,
   "limitations": [
