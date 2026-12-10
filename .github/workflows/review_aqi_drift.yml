@@ -1,0 +1,46 @@
+﻿name: Review AQI Drift
+
+on:
+  workflow_run:
+    workflows: ["Evaluate Experimental Forecasts"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  review:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Download the triggering run's evaluation ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          name="experimental-evaluation-${RUN_ID}-${ATTEMPT}"
+          artifact_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts?name=${name}" \
+            --jq 'if ([.artifacts[] | select(.expired == false)] | length) == 1 then [.artifacts[] | select(.expired == false)][0].id else error("Expected one available evaluation artifact") end')
+          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}/zip" > evaluation.zip
+
+      - name: Compare AQI errors with validation
+        run: python check_aqi_drift.py evaluation.zip monitoring/references/aqi_validation.zip
+
+      - name: Save the drift review
+        uses: actions/upload-artifact@v4
+        with:
+          name: aqi-drift-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          path: data/monitoring/aqi_drift_*.json
+          if-no-files-found: error
+          retention-days: 30
