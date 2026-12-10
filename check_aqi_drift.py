@@ -1,4 +1,4 @@
-﻿"""Compare AQI errors in an evaluation ZIP with validation errors by horizon."""
+"""Compare AQI errors in an evaluation ZIP with validation errors by horizon."""
 import argparse
 import csv
 import hashlib
@@ -43,9 +43,20 @@ def load_forecasts(path):
     pairs = defaultdict(dict)
     checks = []
     with ZipFile(path) as archive:
-        for name in archive.namelist():
-            if not name.endswith("/comparison_by_target.csv"):
+        # Review the first forecast issued from each input cutoff.
+        first_by_cutoff = {}
+        for member in archive.namelist():
+            if not member.endswith("/comparison_by_target.csv"):
                 continue
+            directory = member.rsplit("/", 1)[0]
+            metadata = json.loads(archive.read(directory + "/evaluation_metadata.json"))
+            cutoff = datetime.fromisoformat(metadata["input_cutoff_utc"])
+            issued = datetime.fromisoformat(metadata["forecast_generated_at_utc"])
+            candidate = (issued, member)
+            if cutoff not in first_by_cutoff or candidate < first_by_cutoff[cutoff]:
+                first_by_cutoff[cutoff] = candidate
+
+        for _, name in sorted(first_by_cutoff.values()):
             folder = name.rsplit("/", 1)[0]
             meta = json.loads(archive.read(folder + "/evaluation_metadata.json"))
             origin = datetime.fromisoformat(meta["input_cutoff_utc"])
