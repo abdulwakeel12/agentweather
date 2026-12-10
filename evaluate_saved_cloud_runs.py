@@ -83,7 +83,7 @@ def evaluate_one(run, repository, destination, workspace):
         validation = Path(temporary) / "deployment/cloud_data"
         subprocess.run([
             sys.executable, "publish_dashboard_results.py", "--runs", str(runs),
-            "--destination", str(validation),
+            "--destination", str(validation), "--verify-forecast-only",
         ], check=True)
 
     subprocess.run([

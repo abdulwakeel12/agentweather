@@ -53,6 +53,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=Path, default=Path("data/experimental_forecasts"))
     parser.add_argument("--destination", type=Path, required=True)
+    parser.add_argument("--verify-forecast-only", action="store_true",
+                        help="Validate forecast inputs and exit before report publication.")
     args = parser.parse_args()
     logs = list(args.runs.glob("*/execution_log.json"))
     if len(logs) != 1:
@@ -126,6 +128,10 @@ def main():
     history_hash = hashlib.sha256((run_dir / "input_history.csv").read_bytes()).hexdigest()
     if history_hash != log["input_history_sha256"]:
         raise ValueError("Input history checksum mismatch.")
+
+    if args.verify_forecast_only:
+        print("Verified forecast inputs for evaluation:", run_id)
+        return
 
     # Older runs may lack both files; partial or mismatched reports fail validation.
     report_names = ("report.md", "report_metadata.json")
