@@ -883,6 +883,11 @@ def render_saved_aqi_review():
     right.metric("Validation reference (AQI points)", reference_text)
     st.caption(f"Evaluated {when}. Mean RMSE across the included forecast horizons. Lower is better.")
     st.caption("AQI reference values are CAMS model estimates.")
+    if review.get("metric_reviews"):
+        st.subheader("Forecast error by output")
+        st.dataframe(review["metric_reviews"], hide_index=True)
+        st.caption("Each output is compared with its validation error at matching forecast horizons.")
+
 
 
 def main():
