@@ -40,6 +40,9 @@ jobs:
       - name: Compare other forecast outputs
         run: python review_metric_errors.py evaluation.zip
 
+      - name: Score wind direction
+        run: python review_wind_direction.py evaluation.zip
+
       - name: Save the drift review
         uses: actions/upload-artifact@v4
         with:
