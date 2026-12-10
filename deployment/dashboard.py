@@ -847,6 +847,44 @@ def show_period(frame, origin, generated, experimental, archived=False):
             )
 
 
+
+def render_saved_aqi_review():
+    import json
+    from datetime import datetime
+
+    path = BASE_DIR / "aqi_drift_review.json"
+    st.subheader("AQI forecast error review")
+    if not path.is_file():
+        st.info("No saved AQI review is available.")
+        return
+
+    try:
+        review = json.loads(path.read_text(encoding="utf-8-sig"))
+        if review["metric"] != "us_aqi" or review["drift_type"] != "model_error_review":
+            raise ValueError("Unexpected report type")
+        status = {
+            "flagged_for_review_locally": "Flagged for review",
+            "below_or_equal_to_reference": "Within validation reference",
+            "insufficient_data": "Insufficient data",
+        }[review["action_taken"]]
+        checked = review.get("time_utc")
+        when = datetime.fromisoformat(checked).strftime("%d %b %Y, %H:%M UTC") if checked else "Unavailable"
+        score = review.get("score")
+        reference = review.get("threshold")
+        score_text = f"{score:.2f}" if score is not None else "Unavailable"
+        reference_text = f"{reference:.2f}" if reference is not None else "Unavailable"
+    except (OSError, ValueError, TypeError, KeyError):
+        st.warning("The saved AQI review could not be displayed.")
+        return
+
+    st.write(f"Review status: **{status}**")
+    left, right = st.columns(2)
+    left.metric("Forecast error (AQI points)", score_text)
+    right.metric("Validation reference (AQI points)", reference_text)
+    st.caption(f"Evaluated {when}. Mean RMSE across the included forecast horizons. Lower is better.")
+    st.caption("AQI reference values are CAMS model estimates.")
+
+
 def main():
     st.set_page_config(page_title="AgentWeather | Karachi", layout="wide")
     st.markdown(
@@ -924,6 +962,9 @@ def main():
             "Experimental — accuracy with recent GFS inputs is not established. "
             "These predictions are not observed conditions or current warnings."
         )
+        if page == "Model Performance":
+            render_saved_aqi_review()
+
         runs = list_experimental_runs()
         if not runs:
             st.info(
