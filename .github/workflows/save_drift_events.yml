@@ -15,6 +15,7 @@ jobs:
       contents: write
       actions: read
     outputs:
+      decision_id: ${{ steps.upload_decision.outputs.artifact-id }}
       train: ${{ steps.decision.outputs.train }}
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
@@ -60,6 +61,7 @@ jobs:
         run: python drift_decision.py data/drift_log/*.jsonl --actions
 
       - uses: actions/upload-artifact@v4
+        id: upload_decision
         with:
           name: drift-decision-${{ github.run_id }}-${{ github.run_attempt }}
           path: drift-decision.json
@@ -71,3 +73,47 @@ jobs:
     uses: ./.github/workflows/daily_candidate_training.yml
     secrets:
       HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+
+  notify:
+    needs: save
+    if: needs.save.result == 'success' && vars.DRIFT_ISSUES != 'disabled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    concurrency:
+      group: drift-notify-${{ github.event.workflow_run.name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test issue rules offline
+        run: python -m unittest -v test_notify_drift
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.save.outputs.decision_id }}
+          merge-multiple: true
+      - name: Preview or send drift notification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRIFT_ISSUES: ${{ vars.DRIFT_ISSUES }}
+          SOURCE: ${{ github.event.workflow_run.name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$SOURCE" in
+            "Review AQI Drift") kind=model_error ;;
+            "Test Experimental Forecast") kind=input_distribution ;;
+            *) exit 1 ;;
+          esac
+          if [[ "$DRIFT_ISSUES" == "enabled" ]]; then
+            python notify_drift.py "$kind" --publish
+          else
+            python notify_drift.py "$kind"
+          fi
