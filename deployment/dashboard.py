@@ -890,6 +890,57 @@ def render_saved_aqi_review():
 
 
 
+def ridge_explanations():
+    st.header("What shaped the Ridge predictions?")
+    path = BASE_DIR / "ridge_shap.json"
+    if not path.is_file():
+        st.info("Historical Ridge explanations have not been published yet.")
+        return
+    report = json.loads(path.read_text(encoding="utf-8"))
+    st.caption("Historical validation • Ridge candidate " + report["run"] +
+               ". The live forecast can use a different model.")
+    labels = {
+        "temperature_c": "Temperature (°C)", "us_aqi": "US AQI",
+        "humidity_pct": "Humidity (%)", "wind_speed_ms": "Wind speed (m/s)",
+        "precipitation_mm": "Precipitation (mm)", "uv_index": "UV index",
+    }
+    left, right = st.columns(2)
+    metric = left.selectbox("Output", list(labels), format_func=labels.get)
+    horizon = right.slider("Hours ahead", 1, 24, 24)
+    data = report["metrics"][metric][horizon - 1]
+    origin = pd.Timestamp(report["origin"])
+    target = origin + pd.Timedelta(hours=horizon)
+    st.subheader("One historical prediction")
+    st.caption(f"Forecast made from {origin:%d %b %Y, %H:%M} UTC inputs for "
+               f"{target:%d %b %Y, %H:%M} UTC.")
+    a, b, c = st.columns(3)
+    a.metric("Training baseline", f"{data['base']:.4f}")
+    b.metric("Sum of SHAP values", f"{sum(data['contributions']):+.4f}")
+    c.metric("Raw Ridge prediction", f"{data['raw']:.4f}")
+    if abs(data["raw"] - data["bounded"]) > 1e-8:
+        st.info(f"After applying output limits the prediction is {data['bounded']:.4f}. "
+                "SHAP explains the raw value before those limits.")
+    frame = pd.DataFrame({"Feature": report["features"], "Signed SHAP": data["contributions"],
+                          "Mean absolute SHAP": data["importance"]})
+    st.caption("Blue features raised this prediction above the baseline. Orange features lowered it.")
+    for column in ("Signed SHAP", "Mean absolute SHAP"):
+        if column == "Mean absolute SHAP":
+            st.subheader("Most influential features across validation")
+            st.caption(f"Average contribution size over {report['count']:,} hourly predictions "
+                       f"from {report['start'][:10]} through {report['origin'][:10]} UTC.")
+        top = frame.sort_values(column, key=lambda values: values.abs()).tail(10)
+        chart = px.bar(top, x=column, y="Feature", orientation="h")
+        chart.update_traces(marker_color=["#cc6429" if v < 0 else "#2465a6" for v in top[column]])
+        chart.update_layout(yaxis_title=None, height=390, margin=dict(t=10, b=10))
+        st.plotly_chart(chart, use_container_width=True)
+    with st.expander("All features and calculation method"):
+        st.write("Exact interventional SHAP for linear Ridge uses the fitted coefficient times "
+                 "each standardized feature’s deviation from its training mean. Correlated "
+                 "inputs are treated independently. Contributions describe model behavior, "
+                 "not causal effects.")
+        st.dataframe(frame.sort_values("Mean absolute SHAP", ascending=False), hide_index=True)
+
+
 def main():
     st.set_page_config(page_title="AgentWeather | Karachi", layout="wide")
     st.markdown(
@@ -923,6 +974,7 @@ def main():
             "Weather Overview",
             "Alerts and Report",
             "Model Performance",
+            "SHAP Explanations",
             "Historical Analysis",
         ],
     )
@@ -936,6 +988,9 @@ def main():
     st.caption("Weather and air-quality insights for Karachi")
 
     try:
+        if page == "SHAP Explanations":
+            ridge_explanations()
+            return
         if page == "Historical Analysis":
             historical_analysis()
             return
