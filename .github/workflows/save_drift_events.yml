@@ -11,6 +11,11 @@ permissions:
 
 jobs:
   save:
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      train: ${{ steps.decision.outputs.train }}
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
@@ -43,7 +48,26 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: drift-events-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          name: drift-events-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}-${{ github.run_attempt }}
           path: data/drift_log/*.jsonl
           if-no-files-found: error
           retention-days: 30
+
+      - name: Record drift decision
+        id: decision
+        env:
+          DRIFT_MODE: ${{ vars.DRIFT_TRAINING_MODE }}
+        run: python drift_decision.py data/drift_log/*.jsonl --actions
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drift-decision-${{ github.run_id }}-${{ github.run_attempt }}
+          path: drift-decision.json
+          if-no-files-found: error
+
+  candidate:
+    needs: save
+    if: needs.save.outputs.train == 'true' && vars.DRIFT_TRAINING_MODE == 'enabled' && github.run_attempt == 1
+    uses: ./.github/workflows/daily_candidate_training.yml
+    secrets:
+      HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
