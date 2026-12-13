@@ -2,6 +2,10 @@ import csv
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pandas as pd
+
+from impute_inputs import fill_inputs, summarize
+
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 
@@ -87,6 +91,16 @@ def main():
         if not records:
             print("No records available to combine.")
             raise SystemExit(1)
+
+        inputs = pd.DataFrame(records, index=pd.DatetimeIndex(hours))
+        filled, ages = fill_inputs(inputs)
+        for position, record in enumerate(records):
+            for name in ages:
+                age = int(ages[name].iat[position])
+                record[name + "_imputed_age_h"] = age
+                if age:
+                    record[name] = filled[name].iat[position]
+        print("Hourly imputation:", summarize(ages))
 
         # Replace the derived dataset only after writing succeeds.
         temp_path = output_path.with_suffix(".tmp")

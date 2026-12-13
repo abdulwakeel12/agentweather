@@ -66,6 +66,9 @@ jobs:
           python -m pip install -r requirements.txt --timeout 300 --retries 10
           python -m pip check
 
+      - name: Test hourly imputation
+        run: python -m unittest -v test_impute_inputs
+
       - name: Test air-quality append checks
         run: python test_air_quality_append.py
 

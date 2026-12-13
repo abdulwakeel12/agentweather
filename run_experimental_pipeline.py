@@ -251,7 +251,7 @@ def run_pipeline():
             raise ValueError("New snapshot is older than saved history.")
 
         # Retain older inputs; replace overlapping recent hours with this
-        # run's snapshot. Never fill gaps or fabricate observations.
+        # run's validated snapshot. Never bridge a missing history interval.
         recent = snapshot.loc[snapshot.index >= transition]
         if recent.empty:
             raise ValueError("Snapshot does not reach the GFS history.")
@@ -294,6 +294,7 @@ def run_pipeline():
             "monitoring_status": monitoring["status"],
             "flagged_metrics": monitoring["flagged_metrics"],
             "agent_events": agent_events,
+            "imputation": manifest["imputation"],
             "report_method": read_json(run_dir / "report_metadata.json")["report_editor"]["method"],
             "alerts_status": "experimental_review",
             "notifications_sent": False,

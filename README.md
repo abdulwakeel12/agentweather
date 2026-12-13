@@ -135,13 +135,39 @@ Execution logs connect the outputs of each run.
 
 Reports currently use a fixed template, not an LLM. Distribution screening does not measure forecast-error drift. Automatic retraining and external notifications are not implemented.
 
+## Missing input policy
+
+For the merged hourly CSV and the experimental GFS/CAMS snapshot, a missing
+temperature, relative humidity, wind speed, US AQI, PM2.5 or PM10 field can
+reuse its last available value from the same series for up to two UTC hours.
+The limit is a provisional project choice to restrict stale inputs. Each run
+uses original donors inside its input window. A carried value cannot extend
+the limit. Leading gaps stay empty. No future values are used.
+
+The derived CSVs record the age in hours in each *_imputed_age_h column.
+A positive age marks a replacement. Zero means no replacement, so check
+the metric itself for unresolved blanks. Original availability flags still
+describe the raw sources. Hourly logs summarize replacements. Experimental
+snapshot manifests and successful execution logs include per-source counts
+and individual replacements. Training, validation, evaluation references,
+raw uploads and the 147-feature model schema keep their existing definitions.
+
+Rain, snow and precipitation can change abruptly, UV depends on daylight,
+and wind direction is circular. These fields are never carried forward or
+set to zero. The hourly merge retains unmatched hours from either source.
+A runner with only one hour cannot supply an earlier donor. A failed API
+request, a wholly absent required snapshot hour or any unresolved required
+forecast value still stops forecast generation. This policy covers field
+gaps within returned data, not complete outages. Historical labels remain
+strictly observed or source-provided values. Imputation may smooth extremes.
+
 ## Experimental recent-input workflow
 
 The experimental pipeline:
 
 1. Downloads and validates a 169-hour GFS/CAMS snapshot.
 2. Combines it with preserved historical inputs.
-3. Rejects missing hours instead of filling gaps.
+3. Fills eligible short field gaps and rejects unresolved gaps (see below).
 4. Rebuilds the existing feature representation.
 5. Verifies that SARIMAX training temperatures remain unchanged.
 6. Generates predictions using fixed saved models.

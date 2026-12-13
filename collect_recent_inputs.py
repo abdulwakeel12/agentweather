@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 import requests
 
+from impute_inputs import fill_inputs, summarize
+
 BASE_DIR = Path(__file__).resolve().parent
 LATITUDE = 24.8607
 LONGITUDE = 67.0011
@@ -95,7 +97,7 @@ def fetch_source(url, params, raw_path):
     return payload, metadata
 
 
-def validate_source(payload, mapping, expected_units, expected):
+def validate_source(payload, mapping, expected_units, expected, *, audit=None):
     if payload.get("utc_offset_seconds") != 0:
         raise ValueError("Expected UTC timestamps with zero offset.")
 
@@ -147,11 +149,17 @@ def validate_source(payload, mapping, expected_units, expected):
     for column in mapping:
         window[column] = pd.to_numeric(window[column], errors="raise")
 
-    if not np.isfinite(window.to_numpy(dtype=float)).all():
-        raise ValueError("Required window contains missing or infinite values.")
-
     window = window.rename(columns=mapping)
     window.index.name = "hour_utc"
+    window, ages = fill_inputs(window)
+    if audit is not None:
+        audit.update(summarize(ages))
+        audit["replacements"] = [
+            {"hour_utc": time.isoformat(), "metric": name, "age_hours": int(age)}
+            for name in ages for time, age in ages[name].items() if age
+        ]
+    if not np.isfinite(window.to_numpy(dtype=float)).all():
+        raise ValueError("Required window has unresolved gaps or infinite values.")
     return window
 
 
@@ -248,11 +256,13 @@ def main():
         )
         manifest["sources"]["weather"] = weather_metadata
 
+        audit = manifest["imputation"] = {"weather": {}, "air_quality": {}}
         weather = validate_source(
             weather_payload,
             WEATHER_VARIABLES,
             WEATHER_UNITS,
             expected,
+            audit=audit["weather"],
         )
 
         air_params = {
@@ -278,6 +288,7 @@ def main():
             AIR_VARIABLES,
             AIR_UNITS,
             expected,
+            audit=audit["air_quality"],
         )
 
         combined = weather.join(air, how="inner", validate="one_to_one")
@@ -287,6 +298,14 @@ def main():
 
         validate_combined(combined)
         metric_columns = list(combined.columns)
+
+        for source, summary in audit.items():
+            print(f"{source}: {summary['filled_cells']} imputed values")
+            for name in summary["by_metric"]:
+                combined[name + "_imputed_age_h"] = 0
+            for item in summary["replacements"]:
+                column = item["metric"] + "_imputed_age_h"
+                combined.loc[pd.Timestamp(item["hour_utc"]), column] = item["age_hours"]
 
         combined["weather_source"] = "open_meteo_gfs_global"
         combined["weather_data_type"] = "weather_model_estimate"
@@ -321,7 +340,7 @@ def main():
         print(f"\nValidated rows: {len(combined)}")
         print(f"Metric columns: {len(metric_columns)}")
         print("Missing hours: 0")
-        print("Missing metric values: 0")
+        print("Unresolved metric values: 0")
         print("\nLatest five rows:")
         print(combined[metric_columns].tail(5).round(3).to_string())
 
