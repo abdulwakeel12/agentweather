@@ -2,16 +2,16 @@
 
 Model estimates, not observations or current warnings.
 Accuracy with recent GFS inputs is not established.
-Run: 20261213T072651408810_55aee24b
-Period: 13 Dec 2026, 12:00 to 14 Dec 2026, 11:00 PKT.
+Run: 20261213T082624852802_739257c8
+Period: 13 Dec 2026, 13:00 to 14 Dec 2026, 12:00 PKT.
 
-Temperature: 20.6–26.6 °C.
-Humidity: 31.3–59.7%.
-Wind speed: 2.1–4.7 m/s.
-Highest UV Index: 4.92.
-Modelled US AQI: 109.3–121.9.
+Temperature: 20.6–26.7 °C.
+Humidity: 33.4–59.7%.
+Wind speed: 2.0–4.7 m/s.
+Highest UV Index: 5.05.
+Modelled US AQI: 111.1–120.5.
 Total predicted precipitation: 0.10 mm.
-Individual-hour rain probabilities: 3.0% to 13.0%.
+Individual-hour rain probabilities: 2.6% to 13.5%.
 Rain-probability calibration is not established.
 Wind direction is omitted pending its display policy.
 
