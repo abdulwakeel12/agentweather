@@ -284,9 +284,13 @@ class GroqChecks(unittest.TestCase):
             )
         )
 
-        self.assertFalse(policy["thresholds_evaluated"])
+        self.assertTrue(policy["thresholds_evaluated"])
         self.assertFalse(policy["notifications_sent"])
-        self.assertEqual(policy["status"], "disabled")
+        self.assertEqual(policy["status"], "experimental_review")
+        metadata = json.loads((self.folder / "report_metadata.json").read_text(encoding="utf-8"))
+        self.assertEqual(metadata["hazards"], policy["hazards"])
+        self.assertEqual(metadata["alert_editor"]["method"], "deterministic_template")
+        self.assertEqual(policy["hazards"]["windows"][0]["hours"], 24)
 
         report = (self.folder / "report.md").read_text(
             encoding="utf-8"
@@ -300,7 +304,7 @@ class GroqChecks(unittest.TestCase):
             report,
         )
 
-        self.assertIn("Alerts remain disabled.", report)
+        self.assertIn("Elevated air pollution", report)
 
         events = (
             self.folder / "llm_calls.jsonl"

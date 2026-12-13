@@ -294,8 +294,8 @@ def run_pipeline():
             "monitoring_status": monitoring["status"],
             "flagged_metrics": monitoring["flagged_metrics"],
             "agent_events": agent_events,
-            "report_method": "deterministic_template",
-            "alerts_status": "disabled",
+            "report_method": read_json(run_dir / "report_metadata.json")["report_editor"]["method"],
+            "alerts_status": "experimental_review",
             "notifications_sent": False,
         })
         generated = datetime.now(UTC)
@@ -360,7 +360,7 @@ def run_pipeline():
         print("Saved to:", run_dir)
         print("History checkpoint:", CHECKPOINT)
         print("Accuracy with GFS inputs remains unestablished.")
-        print("No dashboard changes, alerts, retraining or Hopsworks upload.")
+        print("Experimental flags saved locally. No notifications sent.")
         print("\nEvaluate this specific run later with:")
         print(f'python evaluate_experimental.py --run "{run_dir}"')
 

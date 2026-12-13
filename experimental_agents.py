@@ -123,9 +123,13 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
         return "Generated and validated 24 forecast rows."
 
     def alert_policy():
+        from hazard_rules import evaluate_hazards
+
+        hazards = evaluate_hazards(context["forecast"])
+        context["hazards"] = hazards
         explanation, method = arrange_sentences(
             [
-                "Experimental alerts are disabled; no notifications are sent.",
+                "Experimental flags use fixed project rules. No notifications are sent.",
                 (
                     "Recent-input accuracy and operational alert "
                     "policies are not established."
@@ -145,8 +149,9 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
             {
                 "agent_run_id": run_id,
                 "mode": "experimental_mixed_source",
-                "status": "disabled",
-                "thresholds_evaluated": False,
+                "status": "experimental_review",
+                "hazards": hazards,
+                "thresholds_evaluated": True,
                 "explanation": explanation,
                 "editor": method,
                 "notifications_sent": False,
@@ -158,11 +163,13 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
         )
 
         return (
-            "Experimental alerts disabled; no notifications sent. "
+            f"Screened six metrics, {len(hazards['windows'])} flagged windows. No notifications sent. "
             f"Explanation: {method['method']}."
         )
 
     def report():
+        from hazard_rules import window_summary
+
         frame = context["forecast"]
 
         first = pd.Timestamp(
@@ -222,10 +229,7 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
                 "Screening does not measure forecast accuracy "
                 "or trigger retraining."
             ),
-            (
-                "Alerts remain disabled. "
-                "Report method: factual template; no LLM."
-            ),
+            "Report method: factual template.",
         ]
 
         # Groq can reorder factual sentences, but cannot rewrite them.
@@ -251,13 +255,19 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
         lines[first_fact:last_fact + 1] = arranged
 
         lines[-1] = (
-            "Alerts remain disabled. Report method: "
+            "Report method: "
             + report_editor["method"]
             + "; factual sentences rendered by code."
         )
 
         lines.extend(
             [
+                "",
+                "### Experimental hazard screening",
+                "Project review thresholds only. Check official local advisories.",
+                "Rain uses hourly accumulation. Wind uses speed. Times mark flagged forecast hours.",
+                *[f"- {window_summary(item)}" for item in context["hazards"]["windows"]],
+                "" if context["hazards"]["windows"] else "No project thresholds crossed.",
                 "",
                 "Alert policy explanation:",
                 *context["alert_explanation"],
@@ -271,6 +281,7 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
                 "mode": "experimental_mixed_source",
                 "report_editor": report_editor,
                 "alert_editor": context["alert_editor"],
+                "hazards": context["hazards"],
                 "notifications_sent": False,
                 "limitations": [
                     (
