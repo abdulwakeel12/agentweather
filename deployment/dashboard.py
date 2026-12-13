@@ -426,7 +426,7 @@ def overview(frame):
         )
 
 
-def historical_report(alerts, report):
+def historical_alerts(alerts):
     st.subheader("Historical alert summary")
     st.caption("Saved historical flags, not current warnings.")
 
@@ -451,6 +451,10 @@ def historical_report(alerts, report):
         st.write("No saved AQI or UV alert windows.")
 
     st.caption("Rain alerts are disabled. No notifications were sent.")
+
+
+def historical_report(alerts, report):
+    historical_alerts(alerts)
     st.divider()
     st.subheader("Weather report")
     st.caption("Factual template based on saved predictions.")
@@ -890,6 +894,80 @@ def render_saved_aqi_review():
 
 
 
+def editor_activity(metadata):
+    rows = []
+    for label, key in (("Weather report", "report_editor"), ("Alert explanation", "alert_editor")):
+        editor = metadata[key]
+        reason = editor.get("fallback_reason")
+        sent = editor.get("request_sent")
+        if editor["method"] == "groq_sentence_ordering":
+            status = "Succeeded"
+        elif sent is True:
+            status = "Failed"
+        elif reason == "missing_api_key":
+            status = "Configuration error"
+        elif reason == "disabled":
+            status = "Skipped"
+        else:
+            status = "Unknown"
+        usage = editor.get("usage") or {}
+        rows.append({
+            "Task": label,
+            "Status": status,
+            "Output": "Groq ordering" if status == "Succeeded" else "Template",
+            "Latency (ms)": editor.get("latency_ms") if sent is True else None,
+            "Tokens": usage.get("total_tokens"),
+            "HTTP": editor.get("http_status"),
+            "Reason": str(reason).replace("_", " ") if reason else "—",
+        })
+    return rows
+
+
+def agent_activity(log, frame, run_dir=None, historical=None):
+    st.header("Agent Activity")
+    st.caption("Selected forecast • " + str(log.get("run_id") or log.get("agent_run_id", "Historical demo")))
+    st.subheader("Forecast")
+    st.write(f"Saved {len(frame)} hourly predictions. Workflow status: {log['status']}.")
+    if historical is not None:
+        alerts, monitoring = historical
+        historical_alerts(alerts)
+        st.subheader("Input monitoring")
+        st.write(str(monitoring["status"]).replace("_", " ").capitalize())
+        st.write("Flagged metrics:", ", ".join(monitoring.get("flagged_metrics", [])) or "None recorded")
+        st.subheader("Failed calls")
+        st.info("Call details are unavailable for the historical demo.")
+        return
+
+    st.subheader("Alerts")
+    st.info("Experimental alerts are disabled. No notifications were sent.")
+    st.caption("The alert editor explains the policy. Model error reviews appear under Model Performance.")
+    st.subheader("Groq activity")
+    try:
+        saved = load_saved_report(run_dir)
+    except ERRORS:
+        st.warning("Report verification failed. Call outcomes are unknown for this forecast.")
+        return
+    if saved is None:
+        st.info("This forecast has no saved editor records. Failure counts are unavailable.")
+        return
+    rows = editor_activity(saved[1])
+    failed = [row for row in rows if row["Status"] == "Failed"]
+    config = [row for row in rows if row["Status"] == "Configuration error"]
+    a, b, c = st.columns(3)
+    a.metric("Successful calls", sum(row["Status"] == "Succeeded" for row in rows))
+    b.metric("Failed calls", len(failed))
+    c.metric("Skipped by setting", sum(row["Status"] == "Skipped" for row in rows))
+    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    st.subheader("Failed calls")
+    for row in failed + config:
+        st.warning(f"{row['Task']} • {row['Status']} • {row['Reason']}. Used the template.")
+    if any(row["Status"] == "Unknown" for row in rows):
+        st.info("Some editor records lack a call outcome.")
+    elif not failed and not config:
+        st.success("No failures recorded in these two editor records.")
+    st.caption("Counts cover the selected report’s two saved editor outcomes. Configuration errors occur before a request is sent.")
+
+
 def ridge_explanations():
     st.header("What shaped the Ridge predictions?")
     path = BASE_DIR / "ridge_shap.json"
@@ -973,6 +1051,7 @@ def main():
         [
             "Weather Overview",
             "Alerts and Report",
+            "Agent Activity",
             "Model Performance",
             "SHAP Explanations",
             "Historical Analysis",
@@ -1006,6 +1085,9 @@ def main():
             show_period(
                 frame, log["origin_utc"], log["started_at_utc"], False
             )
+            if page == "Agent Activity":
+                agent_activity(log, frame, historical=(alerts, monitoring))
+                return
             if page == "Weather Overview":
                 overview(frame)
             else:
@@ -1057,6 +1139,8 @@ def main():
 
         if page == "Weather Overview":
             overview(frame)
+        elif page == "Agent Activity":
+            agent_activity(log, frame, run_dir=run_dir)
         elif page == "Alerts and Report":
             experimental_report(frame, run_dir)
         else:
