@@ -3,6 +3,8 @@
 import json
 from datetime import UTC, datetime
 from typing import TypedDict
+from pathlib import Path
+from ledger_context import previous_ledger, compare, describe
 
 import numpy as np
 import pandas as pd
@@ -14,10 +16,13 @@ from groq_editor import arrange_sentences
 
 class AgentState(TypedDict):
     events: list
+    shared: dict
 
 
-def run_agents(history, origin, forecast_fn, run_dir, run_id):
-    context = {}
+def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=None):
+    folder = publication_dir or Path(__file__).resolve().parent / "deployment/cloud_data"
+    previous_data = previous_ledger(folder, origin)
+    context = {"previous": previous_data}
     events = []
 
     def save(name, content):
@@ -120,7 +125,11 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
             )
 
         context["forecast"] = frame
-        return "Generated and validated 24 forecast rows."
+        change = compare(context["previous"], frame)
+        context["change"] = change
+        log["ledger_comparison"] = change
+        print("Ledger handoff:", change, flush=True)
+        return "Generated and validated 24 forecast rows. " + describe(change)
 
     def alert_policy():
         from hazard_rules import evaluate_hazards
@@ -151,6 +160,7 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
                 "mode": "experimental_mixed_source",
                 "status": "experimental_review",
                 "hazards": hazards,
+                "ledger_comparison": context.get("change"),
                 "thresholds_evaluated": True,
                 "explanation": explanation,
                 "editor": method,
@@ -219,6 +229,7 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
             ),
             "Rain-probability calibration is not established.",
             wind_summary(frame),
+            *([describe(context["change"])] if "change" in context else []),
             "",
             "Input monitoring: " + context["monitoring"]["status"],
             f"Flagged metrics: {flagged}",
@@ -306,6 +317,8 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
 
     def node(name, action):
         def execute(state):
+            nonlocal context
+            context = dict(state["shared"])
             print(f"Agent step: {name}", flush=True)
 
             try:
@@ -338,7 +351,7 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
                 }
             )
 
-            return {"events": list(events)}
+            return {"events": list(events), "shared": dict(context)}
 
         return execute
 
@@ -366,7 +379,8 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
             previous = name
 
         graph.add_edge(previous, END)
-        graph.compile().invoke({"events": []})
+        final = graph.compile().invoke({"events": [], "shared": context})
+        context = final["shared"]
         log["status"] = "success"
 
     except Exception as error:
