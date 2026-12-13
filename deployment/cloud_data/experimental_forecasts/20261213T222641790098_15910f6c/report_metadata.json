@@ -1,14 +1,14 @@
 {
-  "agent_run_id": "20261213T212658343915_0e33369f",
+  "agent_run_id": "20261213T222641790098_15910f6c",
   "mode": "experimental_mixed_source",
   "report_editor": {
-    "call_id": "9b3a1a63e5ed46d6b2396edf371534bf",
+    "call_id": "77dc966764234bcb9bfb6133e52dfb06",
     "agent": "forecast_report",
-    "run_id": "20261213T212658343915_0e33369f",
+    "run_id": "20261213T222641790098_15910f6c",
     "provider": "groq",
     "model": "openai/gpt-oss-20b",
     "prompt_version": 1,
-    "input_sha256": "45e84b2a3f3d60433974b4df3d8b883df534b70ac865268318d8bf0025f487fc",
+    "input_sha256": "e809a97d8a24d1fb557f051964cf2e17e8d6a5210e28e00167b9303ef4adecd5",
     "request_sent": true,
     "method": "groq_sentence_ordering",
     "fallback_reason": null,
@@ -24,15 +24,15 @@
     ],
     "usage": {
       "prompt_tokens": 350,
-      "completion_tokens": 193,
-      "total_tokens": 543
+      "completion_tokens": 195,
+      "total_tokens": 545
     },
-    "latency_ms": 528
+    "latency_ms": 434
   },
   "alert_editor": {
-    "call_id": "8142f1fed9504a27901ee985b80ad22a",
+    "call_id": "08c15d63b6b14e148677397c6f59c2f1",
     "agent": "alert_policy_explanation",
-    "run_id": "20261213T212658343915_0e33369f",
+    "run_id": "20261213T222641790098_15910f6c",
     "provider": "groq",
     "model": "openai/gpt-oss-20b",
     "prompt_version": 1,
@@ -51,7 +51,7 @@
       "completion_tokens": 172,
       "total_tokens": 422
     },
-    "latency_ms": 481
+    "latency_ms": 430
   },
   "hazards": {
     "version": 1,
@@ -85,7 +85,23 @@
         "Review / Elevated": "\u2265 10 / \u2265 15 m/s"
       }
     ],
-    "windows": []
+    "windows": [
+      {
+        "metric": "us_aqi",
+        "label": "Elevated air pollution",
+        "unit": "AQI",
+        "start": "2026-12-14T07:00:00+00:00",
+        "end": "2026-12-14T21:00:00+00:00",
+        "hours": 15,
+        "peak": 107.72833502577339,
+        "severity": "Review",
+        "messages": {
+          "General public": "Check local air quality before strenuous outdoor activity.",
+          "Sensitive groups": "Review exposure plans against local air quality guidance.",
+          "Outdoor workers": "Check the worksite air quality plan before heavy outdoor tasks."
+        }
+      }
+    ]
   },
   "notifications_sent": false,
   "limitations": [
