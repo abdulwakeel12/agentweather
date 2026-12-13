@@ -2,7 +2,7 @@
 
 Model estimates, not observations or current warnings.
 Accuracy with recent GFS inputs is not established.
-Run: 20261213T210543805570_274cad8f
+Run: 20261213T211753416284_afcb9007
 Period: 14 Dec 2026, 02:00 to 15 Dec 2026, 01:00 PKT.
 
 Temperature: 19.7–26.5 °C.
@@ -14,6 +14,7 @@ Total predicted precipitation: 0.10 mm.
 Individual-hour rain probabilities: 3.7% to 11.7%.
 Rain-probability calibration is not established.
 Wind is forecast most often from NE (7 of 24 hours with a bearing).
+Previous forecast comparison unavailable (not_earlier).
 
 Input monitoring: no_screening_flags
 Flagged metrics: none
