@@ -1,8 +1,12 @@
+import argparse
+import os
 import csv
 from datetime import UTC, datetime
 from pathlib import Path
 
 import requests
+
+from station_reference import reference
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -45,6 +49,12 @@ def save_estimate(record):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check-only", action="store_true")
+    args = parser.parse_args()
+    if not os.getenv("GITHUB_ACTIONS") and (BASE_DIR / ".env").is_file():
+        from dotenv import load_dotenv
+        load_dotenv(BASE_DIR / ".env")
     url = "https://air-quality-api.open-meteo.com/v1/air-quality"
 
     params = {
@@ -99,6 +109,15 @@ def main():
     print("Data type: Model estimate, not a station measurement")
     print(f"Valid time (UTC): {record['valid_time_utc']}")
     print(f"Retrieved at (UTC): {record['retrieved_at_utc']}")
+
+    source, value, reason = reference(record["us_aqi"], os.getenv("AQICN_API_TOKEN", ""))
+    print("AQICN check:", reason)
+    if not os.getenv("GITHUB_ACTIONS"):
+        print("Current AQI reference:", source, value if value is not None else "")
+    if args.check_only:
+        if value is None:
+            raise SystemExit("No usable AQI reference.")
+        return
 
     fields = [
         ("us_aqi", "US AQI", ""),

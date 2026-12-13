@@ -72,7 +72,12 @@ jobs:
       - name: Test air-quality append checks
         run: python test_air_quality_append.py
 
+      - name: Test station reference offline
+        run: python -m unittest -v test_station_reference
+
       - name: Collect data and build hourly dataset
+        env:
+          AQICN_API_TOKEN: ${{ secrets.AQICN_API_TOKEN }}
         run: python run_pipeline.py
 
       - name: Validate hourly dataset
