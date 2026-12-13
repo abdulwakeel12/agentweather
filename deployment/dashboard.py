@@ -11,6 +11,7 @@ import plotly.express as px
 import streamlit as st
 
 from report_agent import read_forecast
+from wind_display import bearing, wind_summary
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "demo_data"
@@ -609,10 +610,11 @@ def experimental_report(frame, run_dir):
         f"{100 * frame['rain_probability'].min():.1f}% to "
         f"{100 * frame['rain_probability'].max():.1f}%."
     )
+    st.write(wind_summary(frame))
     st.caption(
         "This summary is generated from saved numbers, without an LLM. "
         "Accuracy with GFS inputs and rain-probability calibration are "
-        "not established. Wind direction is omitted pending its display policy."
+        "not established."
     )
 
 
@@ -1172,6 +1174,14 @@ def main():
 
         if page == "Weather Overview":
             overview(frame)
+            st.subheader("Hourly wind direction")
+            st.write(wind_summary(frame))
+            st.caption("Wind comes from the direction shown. Degrees run clockwise from north. "
+                       "Zero speed is calm. Missing or invalid bearings are excluded.")
+            hourly = frame[["Time (PKT)", "wind_speed_ms"]].copy()
+            hourly.columns = ["Time (PKT)", "Speed (m/s)"]
+            hourly["Wind from"] = [bearing(row) for row in frame.to_dict("records")]
+            st.dataframe(hourly, hide_index=True, width="stretch")
         elif page == "Agent Activity":
             agent_activity(log, frame, run_dir=run_dir)
         elif page == "Alerts and Report":

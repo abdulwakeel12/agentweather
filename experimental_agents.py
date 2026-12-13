@@ -170,6 +170,7 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
     def report():
         from hazard_rules import window_summary
 
+        from deployment.wind_display import wind_summary
         frame = context["forecast"]
 
         first = pd.Timestamp(
@@ -217,7 +218,7 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id):
                 f"{frame['rain_probability'].max():.1%}."
             ),
             "Rain-probability calibration is not established.",
-            "Wind direction is omitted pending its display policy.",
+            wind_summary(frame),
             "",
             "Input monitoring: " + context["monitoring"]["status"],
             f"Flagged metrics: {flagged}",
