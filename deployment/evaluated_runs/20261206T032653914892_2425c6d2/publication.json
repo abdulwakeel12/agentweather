@@ -3,14 +3,14 @@
   "source_workflow_run": 47603142482,
   "source_workflow_attempt": 1,
   "generated_at_utc": "2026-12-06T03:27:01.987369+00:00",
-  "checked_at_utc": "2026-12-11T15:50:48.601982+00:00",
-  "all_references_available": false,
+  "checked_at_utc": "2026-12-14T15:01:28.605094+00:00",
+  "all_references_available": true,
   "files": {
     "execution_log.json": "61eb5774e5164f42addbaeb66d653913381ec5453b48451ed9e57a0e47b2c6dd",
     "baseline_predictions.csv": "7aabea2a498e8152eb1a5ddc50455b0fae403723d67a165bb15876453c97a3c8",
     "forecast.csv": "a65dec0572c2643157b46726a9fb56e48bb3bd46e44d3d2fe79e84112a407304",
-    "evaluations/20261211T155048606684/scores.csv": "aae1ebc2fed5bc399cfab01cd3658e8677cc2855ba655a56b4b2255292c354d9",
-    "evaluations/20261211T155048606684/timing.csv": "18747226338d8cc93b7352f051ad6819ae79fc12d66ea059c6c1b94a3a930764",
-    "evaluations/20261211T155048606684/evaluation_metadata.json": "60ffe8464f68ea0ceafd56047739b53da4782b3f9ab32acf1b7c3f51c635ce81"
+    "evaluations/20261214T150128609357/scores.csv": "30fd770baaed1c950b254452e0fc4f109e3fc31ef5d7028489aba97b407d0975",
+    "evaluations/20261214T150128609357/timing.csv": "18747226338d8cc93b7352f051ad6819ae79fc12d66ea059c6c1b94a3a930764",
+    "evaluations/20261214T150128609357/evaluation_metadata.json": "ba311c220d19f33e952c03dc3eb86f66b488562a430eaf684fcefbbc5779246e"
   }
 }
