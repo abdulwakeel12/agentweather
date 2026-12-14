@@ -9,8 +9,8 @@ The experimental pipeline uses recent GFS and CAMS inputs with older ERA5 histor
 ## From inputs to the dashboard
 
 1. `run_experimental_pipeline.py` checks the history and loads the selected forecasting models. Keep registry verification and recovery checkpoints available.
-2. `experimental_agents.py` runs input monitoring, forecasting, alert policy and reporting as four LangGraph nodes. The forecast has 24 target hours. The alert policy evaluates six metric families. Groq may order approved sentences. Code supplies numbers and fallback text.
-3. `ledger_context.py` verifies the previous publication and reconstructs ledger rows. It compares temperature and AQI for identical target times. A one-hour shift gives 23 matches. Equal or later prior cutoffs produce `not_earlier`. Changes between forecasts measure revisions, not accuracy.
+2. `src/agentweather/agents/experimental_agents.py` runs input monitoring, forecasting, alert policy and reporting as four LangGraph nodes. The forecast has 24 target hours. The alert policy evaluates six metric families. Groq may order approved sentences. Code supplies numbers and fallback text.
+3. `src/agentweather/agents/ledger_context.py` verifies the previous publication and reconstructs ledger rows. It compares temperature and AQI for identical target times. A one-hour shift gives 23 matches. Equal or later prior cutoffs produce `not_earlier`. Changes between forecasts measure revisions, not accuracy.
 4. `publish_dashboard_results.py` checks the saved files before publishing. Streamlit reads `deployment/cloud_data/`. Preserve file bytes and checksum checks. The root dashboard is a separate local entry point.
 
 ## Monitoring and storage

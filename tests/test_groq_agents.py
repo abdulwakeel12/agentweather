@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from groq_editor import arrange_sentences
+from src.agentweather.agents.groq_editor import arrange_sentences
 
 
 class GroqChecks(unittest.TestCase):
@@ -65,7 +65,7 @@ class GroqChecks(unittest.TestCase):
 
     def test_disabled_makes_no_call(self):
         with patch(
-            "groq_editor.send_request",
+            "src.agentweather.agents.groq_editor.send_request",
             side_effect=AssertionError("Unexpected network"),
         ):
             text, info = arrange_sentences(
@@ -168,7 +168,7 @@ class GroqChecks(unittest.TestCase):
 
         for error, reason in failures:
             with patch(
-                "groq_editor.send_request",
+                "src.agentweather.agents.groq_editor.send_request",
                 side_effect=error,
             ):
                 text, info = arrange_sentences(
@@ -208,7 +208,7 @@ class GroqChecks(unittest.TestCase):
     def test_report_and_alert_integration(self):
         # Test the actual nested functions without loading forecast models.
         source_path = Path(__file__).resolve().parents[1].joinpath(
-            "experimental_agents.py"
+            "src/agentweather/agents/experimental_agents.py"
         )
 
         tree = ast.parse(

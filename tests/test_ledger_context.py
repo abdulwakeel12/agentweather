@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pandas as pd
 from tests import test_forecast_ledger as fixtures
-from ledger_context import previous_ledger, compare
+from src.agentweather.agents.ledger_context import previous_ledger, compare
 
 
 class Handoff(unittest.TestCase):
@@ -51,11 +51,11 @@ class Handoff(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec("langgraph"), "requires langgraph")
     def test_graph(self):
-        from experimental_agents import run_agents
+        from src.agentweather.agents.experimental_agents import run_agents
         out = self.folder / "new"
         out.mkdir()
         with patch.dict(os.environ, {"AGENTWEATHER_GROQ_ENABLED":"false"}), patch(
-            "experimental_agents.assess_drift", return_value=dict(
+            "src.agentweather.agents.experimental_agents.assess_drift", return_value=dict(
                 quality_passed=True, flagged_metrics=[], limitations=[], status="passed")):
             _, _, events = run_agents(pd.DataFrame(), self.origin, lambda: self.frame,
                                       out, "new", publication_dir=self.folder)

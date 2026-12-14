@@ -44,8 +44,8 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `dashboard.py` | `README.md` |
 | `deployment/dashboard.py` | `README.md`, `deployment/README.md` |
 | `deployment/report_agent.py` | `deployment/dashboard.py` |
-| `deployment/wind_display.py` | `deployment/dashboard.py`, `experimental_agents.py`, `tests/test_wind_display.py` |
-| `drift_agent.py` | `README.md`, `agent_workflow.py`, `experimental_agents.py` |
+| `deployment/wind_display.py` | `deployment/dashboard.py`, `src/agentweather/agents/experimental_agents.py`, `tests/test_wind_display.py` |
+| `drift_agent.py` | `README.md`, `agent_workflow.py`, `src/agentweather/agents/experimental_agents.py` |
 | `drift_decision.py` | `.github/workflows/save_drift_events.yml`, `tests/test_drift_decision.py` |
 | `drift_log.py` | `.github/workflows/save_drift_events.yml`, `drift_decision.py`, `manual_drift_sync.py`, `tests/test_drift_decision.py`, `tests/test_manual_drift_sync.py` |
 | `eda_training.py` | None detected |
@@ -53,16 +53,16 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `evaluate_experimental.py` | `README.md`, `evaluate_saved_cloud_runs.py`, `run_experimental_pipeline.py` |
 | `evaluate_final_test.py` | `README.md` |
 | `evaluate_saved_cloud_runs.py` | `.github/workflows/evaluate_experimental_forecasts.yml` |
-| `experimental_agents.py` | `run_experimental_pipeline.py`, `tests/test_groq_agents.py`, `tests/test_ledger_context.py` |
+| `src/agentweather/agents/experimental_agents.py` | `run_experimental_pipeline.py`, `tests/test_groq_agents.py`, `tests/test_ledger_context.py` |
 | `export_ridge_shap.py` | None detected |
 | `forecast.py` | `README.md`, `agent_workflow.py`, `check_ridge_promotion.py`, `compare_snapshot_models.py`, `run_experimental_pipeline.py`, `verify_registry_forecasts.py` |
-| `forecast_ledger.py` | `.github/workflows/sync_forecast_ledger.yml`, `ledger_context.py`, `tests/test_forecast_ledger.py` |
-| `groq_editor.py` | `experimental_agents.py`, `tests/test_agent_logging.py`, `tests/test_groq_agents.py` |
-| `hazard_rules.py` | `experimental_agents.py`, `tests/test_hazard_rules.py` |
+| `forecast_ledger.py` | `.github/workflows/sync_forecast_ledger.yml`, `src/agentweather/agents/ledger_context.py`, `tests/test_forecast_ledger.py` |
+| `src/agentweather/agents/groq_editor.py` | `src/agentweather/agents/experimental_agents.py`, `tests/test_agent_logging.py`, `tests/test_groq_agents.py` |
+| `src/agentweather/agents/hazard_rules.py` | `src/agentweather/agents/experimental_agents.py`, `tests/test_hazard_rules.py` |
 | `hopsworks_training_data.py` | `train_models.py` |
 | `src/agentweather/features/impute_inputs.py` | `src/agentweather/features/build_hourly_dataset.py`, `collect_recent_inputs.py`, `tests/test_impute_inputs.py`, `tests/test_feature_package.py` |
 | `scripts/diagnostics/inspect_hopsworks_history.py` | None detected |
-| `ledger_context.py` | `experimental_agents.py`, `tests/test_ledger_context.py` |
+| `src/agentweather/agents/ledger_context.py` | `src/agentweather/agents/experimental_agents.py`, `tests/test_ledger_context.py` |
 | `main.py` | `src/agentweather/features/build_hourly_dataset.py`, `run_pipeline.py`, `tests/test_collection_paths.py` |
 | `manual_drift_sync.py` | `tests/test_manual_drift_sync.py` |
 | `notify_drift.py` | `.github/workflows/save_drift_events.yml`, `tests/test_notify_drift.py` |

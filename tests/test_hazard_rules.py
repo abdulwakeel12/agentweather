@@ -3,7 +3,7 @@ import unittest
 
 import pandas as pd
 
-from hazard_rules import AUDIENCES, RULES, evaluate_hazards, window_summary
+from src.agentweather.agents.hazard_rules import AUDIENCES, RULES, evaluate_hazards, window_summary
 
 
 class HazardChecks(unittest.TestCase):

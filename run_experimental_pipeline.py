@@ -9,7 +9,7 @@ import pandas as pd
 
 import collect_recent_inputs as collector
 from build_features import METRICS, make_features
-from experimental_agents import run_agents
+from src.agentweather.agents.experimental_agents import run_agents
 from forecast import (
     AgentWeatherForecaster,
     build_experimental_baselines,
