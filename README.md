@@ -372,3 +372,18 @@ python -m src.agentweather.models.train_rain_probability
 python -m src.agentweather.models.train_wind_direction
 python -m src.agentweather.models.compare_models
 ```
+
+### Experimental forecast timing
+
+The published dashboard and agent report use 24 complete hourly intervals starting
+at the first whole hour at or after generation. Timestamps mark interval ends.
+For example, a 15:00 UTC cutoff and 16:27 issue give 22 original predictions
+ending at 18:00 through 15:00 the next day, plus two experimental estimates
+ending at 16:00 and 17:00. The latter use the mean of seven prior same-hour
+samples, circular mean for non-calm wind bearings, and the fraction of hours
+with at least 0.1 mm rain. They contribute to display summaries only and are
+excluded from hazard screening, the ledger and model scores. See the saved
+report metadata for these additional values. The model CSV, baselines,
+revision comparisons and evaluation retain the original +1 through +24 hours.
+Generation stops if the input cutoff is over three hours old or if the report
+window becomes stale during generation.

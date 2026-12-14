@@ -281,6 +281,7 @@ def run_pipeline():
         result, monitoring, agent_events = run_agents(
             history=history,
             origin=origin,
+            future_window=True,
             forecast_fn=lambda: forecaster.forecast(
                 origin, features, history
             ),
@@ -299,6 +300,12 @@ def run_pipeline():
             "notifications_sent": False,
         })
         generated = datetime.now(UTC)
+        # Reject an hour rollover during report creation rather than issuing stale alerts.
+        from deployment.forecast_window import restore_window
+        window = read_json(run_dir / "report_metadata.json")["future_window"]
+        restore_window(result, window, origin, generated)
+        log["display_interval_endpoints_utc"] = [window["start"], window["end"]]
+        log["display_extra_estimates"] = len(window["tail"])
 
         result["generated_at_utc"] = generated.isoformat()
         result["forecast_mode"] = "experimental_mixed_source"

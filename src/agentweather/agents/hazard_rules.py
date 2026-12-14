@@ -46,6 +46,11 @@ def evaluate_hazards(frame):
         raise ValueError("Expected 24 timezone-aware forecast hours")
     if any(b - a != pd.Timedelta(hours=1) for a, b in zip(times, times[1:])):
         raise ValueError("Expected consecutive forecast hours")
+    if "source" in frame and "7-day same-hour estimate" in frame["source"].values:
+        # Additional display estimates have no validated hazard thresholds.
+        mask = frame["source"].eq("Selected models")
+        times = [t for t, keep in zip(times, mask) if keep]
+        frame = frame.loc[mask]
     windows = []
     checks = []
     for metric, label, unit, first, second, advice in RULES:

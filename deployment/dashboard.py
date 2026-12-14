@@ -12,6 +12,7 @@ import streamlit as st
 
 from report_agent import read_forecast
 from wind_display import bearing, wind_summary
+from forecast_window import restore_window, label as window_label
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "demo_data"
@@ -1161,6 +1162,22 @@ def main():
         )
         archived = run_dir != latest_run or run_dir.parent != CLOUD_DIR
         log, frame = load_experimental(run_dir)
+        if "display_extra_estimates" in log and run_dir.parent == CLOUD_DIR:
+            saved_window = load_saved_report(run_dir)
+            if not saved_window:
+                raise ValueError("Future interval metadata is missing.")
+            window = saved_window[1]["future_window"]
+            frame = prepare_display(restore_window(
+                frame, window, log["input_cutoff_utc"], log["generated_at_utc"]))
+            st.info(window_label(window))
+            remaining = int(((frame.valid_time_utc - pd.Timedelta(hours=1))
+                             >= pd.Timestamp.now(tz="UTC")).sum())
+            st.caption(f"24 complete intervals at generation. Times mark interval ends. "
+                       f"{remaining} full intervals remain as of this page refresh. "
+                       "Model performance uses the original cutoff horizons.")
+        else:
+            st.caption("Original model horizons from the input cutoff. Some intervals "
+                       "may have started before generation.")
         if run_dir.parent == CLOUD_DIR:
             st.caption("Source: published cloud workflow output.")
         elif run_dir.parent == EVALUATED_DIR:
@@ -1181,6 +1198,8 @@ def main():
             hourly = frame[["Time (PKT)", "wind_speed_ms"]].copy()
             hourly.columns = ["Time (PKT)", "Speed (m/s)"]
             hourly["Wind from"] = [bearing(row) for row in frame.to_dict("records")]
+            if "source" in frame:
+                hourly["Source"] = frame["source"]
             st.dataframe(hourly, hide_index=True, width="stretch")
         elif page == "Agent Activity":
             agent_activity(log, frame, run_dir=run_dir)
