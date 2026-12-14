@@ -1,7 +1,7 @@
 import argparse
 import json
 from datetime import UTC, datetime
-from pathlib import Path
+from ..data.paths import PROJECT_ROOT
 
 import numpy as np
 import pandas as pd
@@ -10,7 +10,7 @@ import tensorflow as tf
 from evaluate_baseline import regression_scores
 from train_statistical import BOUNDS, METRICS, load_frame
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = PROJECT_ROOT
 DATA_DIR = BASE_DIR / "data"
 
 LOOKBACK = 72

@@ -37,7 +37,7 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `scripts/diagnostics/check_hourly_patterns.py` | None detected |
 | `check_ridge_promotion.py` | None detected |
 | `collect_recent_inputs.py` | `README.md`, `run_experimental_pipeline.py`, `tests/test_impute_inputs.py` |
-| `compare_models.py` | None detected |
+| `src/agentweather/models/compare_models.py` | None detected |
 | `scripts/diagnostics/compare_recent_sources.py` | None detected |
 | `compare_snapshot_models.py` | `check_ridge_promotion.py` |
 | `connect_hopsworks.py` | None detected |
@@ -49,7 +49,7 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `drift_decision.py` | `.github/workflows/save_drift_events.yml`, `tests/test_drift_decision.py` |
 | `drift_log.py` | `.github/workflows/save_drift_events.yml`, `drift_decision.py`, `manual_drift_sync.py`, `tests/test_drift_decision.py`, `tests/test_manual_drift_sync.py` |
 | `eda_training.py` | None detected |
-| `evaluate_baseline.py` | `evaluate_final_test.py`, `prepare_retraining_snapshot.py`, `train_lstm.py`, `train_models.py`, `train_statistical.py` |
+| `evaluate_baseline.py` | `evaluate_final_test.py`, `prepare_retraining_snapshot.py`, `src/agentweather/models/train_lstm.py`, `train_models.py`, `train_statistical.py` |
 | `evaluate_experimental.py` | `README.md`, `evaluate_saved_cloud_runs.py`, `run_experimental_pipeline.py` |
 | `evaluate_final_test.py` | `README.md` |
 | `evaluate_saved_cloud_runs.py` | `.github/workflows/evaluate_experimental_forecasts.yml` |
@@ -95,12 +95,12 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `tests/test_notify_drift.py` | `.github/workflows/save_drift_events.yml` |
 | `tests/test_station_reference.py` | `.github/workflows/collect_data.yml` |
 | `tests/test_wind_display.py` | `.github/workflows/test_experimental_forecast.yml` |
-| `train_lstm.py` | `README.md` |
+| `src/agentweather/models/train_lstm.py` | `README.md` |
 | `train_models.py` | `README.md`, `check_ridge_promotion.py`, `compare_snapshot_models.py`, `train_snapshot_ridge.py` |
-| `train_rain_probability.py` | `README.md` |
+| `src/agentweather/models/train_rain_probability.py` | `README.md` |
 | `train_snapshot_ridge.py` | `run_daily_retraining.py` |
-| `train_statistical.py` | `README.md`, `evaluate_final_test.py`, `train_lstm.py`, `train_rain_probability.py`, `train_wind_direction.py`, `verify_registry_forecasts.py`, `verify_saved_models.py` |
-| `train_wind_direction.py` | `README.md` |
+| `train_statistical.py` | `README.md`, `evaluate_final_test.py`, `src/agentweather/models/train_lstm.py`, `src/agentweather/models/train_rain_probability.py`, `src/agentweather/models/train_wind_direction.py`, `verify_registry_forecasts.py`, `verify_saved_models.py` |
+| `src/agentweather/models/train_wind_direction.py` | `README.md` |
 | `upload_air_quality.py` | `.github/workflows/collect_data.yml`, `README.md`, `tests/test_air_quality_append.py`, `verify_air_quality.py` |
 | `upload_weather.py` | `.github/workflows/collect_data.yml`, `README.md`, `verify_weather.py` |
 | `validate_data.py` | `.github/workflows/collect_data.yml` |

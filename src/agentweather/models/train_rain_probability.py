@@ -2,7 +2,7 @@ import argparse
 import json
 import warnings
 from datetime import UTC, datetime
-from pathlib import Path
+from ..data.paths import PROJECT_ROOT
 
 import joblib
 import numpy as np
@@ -15,7 +15,7 @@ from sklearn.preprocessing import StandardScaler
 
 from train_statistical import load_frame
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = PROJECT_ROOT
 DATA_DIR = BASE_DIR / "data"
 
 HORIZONS = range(1, 25)

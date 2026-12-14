@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
-from pathlib import Path
+from ..data.paths import PROJECT_ROOT
 
 import numpy as np
 import pandas as pd
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = PROJECT_ROOT
 DATA_DIR = BASE_DIR / "data"
 MODEL_DIR = DATA_DIR / "models"
 

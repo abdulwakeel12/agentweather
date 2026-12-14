@@ -231,9 +231,9 @@ Partial scores from one run do not establish reliability. Repeated evaluation of
 | `src/agentweather/features/build_targets.py` | Build future targets |
 | `train_models.py` | Train classical regression candidates |
 | `train_statistical.py` | Train statistical forecasting candidates |
-| `train_lstm.py` | Train LSTM candidates |
-| `train_rain_probability.py` | Train rain-event probability candidates |
-| `train_wind_direction.py` | Train circular wind-direction candidates |
+| `python -m src.agentweather.models.train_lstm` | Train LSTM candidates |
+| `python -m src.agentweather.models.train_rain_probability` | Train rain-event probability candidates |
+| `python -m src.agentweather.models.train_wind_direction` | Train circular wind-direction candidates |
 | `evaluate_final_test.py` | Evaluate frozen selections on the test period |
 | `forecast.py` | Generate historical or experimental predictions |
 | `agent_workflow.py` | Run the historical LangGraph workflow |
@@ -361,3 +361,14 @@ Run the following modules from the repository root with the required inputs pres
 | Build future targets after feature generation | `python -m src.agentweather.features.build_targets` |
 
 The promotion gate verifies the source hash of `build_features.py`. Keep that implementation at the repository root while existing frozen evaluation policies depend on it.
+
+### Standalone model commands
+
+Run from the repository root. Training commands can update local model outputs.
+
+```powershell
+python -m src.agentweather.models.train_lstm
+python -m src.agentweather.models.train_rain_probability
+python -m src.agentweather.models.train_wind_direction
+python -m src.agentweather.models.compare_models
+```
