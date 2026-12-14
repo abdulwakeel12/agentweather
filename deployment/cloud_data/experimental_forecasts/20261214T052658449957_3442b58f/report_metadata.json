@@ -1,14 +1,14 @@
 {
-  "agent_run_id": "20261214T042648359268_6117364a",
+  "agent_run_id": "20261214T052658449957_3442b58f",
   "mode": "experimental_mixed_source",
   "report_editor": {
-    "call_id": "75b2da6c9ddb4646a678b468576ad1b1",
+    "call_id": "9450782afbd94e24942c29955a42f883",
     "agent": "forecast_report",
-    "run_id": "20261214T042648359268_6117364a",
+    "run_id": "20261214T052658449957_3442b58f",
     "provider": "groq",
     "model": "openai/gpt-oss-20b",
     "prompt_version": 1,
-    "input_sha256": "080d72ba328194a6720220e31c0fa903df9e672fb3612f858d58ebcff14545d6",
+    "input_sha256": "e813123f592702214f04a961837a4b4b0448da212c13ed539149d2b60f57ca50",
     "request_sent": true,
     "method": "groq_sentence_ordering",
     "fallback_reason": null,
@@ -24,15 +24,15 @@
     ],
     "usage": {
       "prompt_tokens": 350,
-      "completion_tokens": 237,
-      "total_tokens": 587
+      "completion_tokens": 263,
+      "total_tokens": 613
     },
-    "latency_ms": 567
+    "latency_ms": 422
   },
   "alert_editor": {
-    "call_id": "dd059988b35b417cb3bac975d453fe80",
+    "call_id": "6fbb229aa63d4b97a6a7fba106532e4c",
     "agent": "alert_policy_explanation",
-    "run_id": "20261214T042648359268_6117364a",
+    "run_id": "20261214T052658449957_3442b58f",
     "provider": "groq",
     "model": "openai/gpt-oss-20b",
     "prompt_version": 1,
@@ -51,7 +51,7 @@
       "completion_tokens": 172,
       "total_tokens": 422
     },
-    "latency_ms": 350
+    "latency_ms": 407
   },
   "hazards": {
     "version": 1,
@@ -90,10 +90,10 @@
         "metric": "us_aqi",
         "label": "Elevated air pollution",
         "unit": "AQI",
-        "start": "2026-12-14T12:00:00+00:00",
-        "end": "2026-12-15T03:00:00+00:00",
-        "hours": 16,
-        "peak": 107.89172123466717,
+        "start": "2026-12-14T14:00:00+00:00",
+        "end": "2026-12-15T04:00:00+00:00",
+        "hours": 15,
+        "peak": 105.03338084172874,
         "severity": "Review",
         "messages": {
           "General public": "Check local air quality before strenuous outdoor activity.",
