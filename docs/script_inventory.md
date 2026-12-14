@@ -33,11 +33,11 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `build_targets.py` | `README.md` |
 | `check_air_quality.py` | `build_hourly_dataset.py`, `docs/aqicn.md`, `run_pipeline.py`, `tests/test_station_reference.py` |
 | `check_aqi_drift.py` | `.github/workflows/review_aqi_drift.yml` |
-| `check_hourly_patterns.py` | None detected |
+| `scripts/diagnostics/check_hourly_patterns.py` | None detected |
 | `check_ridge_promotion.py` | None detected |
 | `collect_recent_inputs.py` | `README.md`, `run_experimental_pipeline.py`, `tests/test_impute_inputs.py` |
 | `compare_models.py` | None detected |
-| `compare_recent_sources.py` | None detected |
+| `scripts/diagnostics/compare_recent_sources.py` | None detected |
 | `compare_snapshot_models.py` | `check_ridge_promotion.py` |
 | `connect_hopsworks.py` | None detected |
 | `dashboard.py` | `README.md` |
@@ -60,7 +60,7 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `hazard_rules.py` | `experimental_agents.py`, `tests/test_hazard_rules.py` |
 | `hopsworks_training_data.py` | `train_models.py` |
 | `impute_inputs.py` | `build_hourly_dataset.py`, `collect_recent_inputs.py`, `tests/test_impute_inputs.py` |
-| `inspect_hopsworks_history.py` | None detected |
+| `scripts/diagnostics/inspect_hopsworks_history.py` | None detected |
 | `ledger_context.py` | `experimental_agents.py`, `tests/test_ledger_context.py` |
 | `main.py` | `build_hourly_dataset.py`, `run_pipeline.py` |
 | `manual_drift_sync.py` | `tests/test_manual_drift_sync.py` |
@@ -108,4 +108,4 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `verify_registry_forecasts.py` | None detected |
 | `verify_saved_models.py` | `verify_registry_forecasts.py` |
 | `verify_weather.py` | None detected |
-| `verify_weather_source.py` | None detected |
+| `scripts/diagnostics/verify_weather_source.py` | None detected |

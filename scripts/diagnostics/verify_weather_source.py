@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parents[2]
 DAY = "2025-11-15"
 
 SOURCE_PATH = (
