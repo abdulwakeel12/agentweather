@@ -1,12 +1,11 @@
 import calendar
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from build_historical_dataset import AIR_COLUMNS, BOUNDS, WEATHER_COLUMNS
+from .build_historical_dataset import AIR_COLUMNS, BOUNDS, WEATHER_COLUMNS
 
-BASE_DIR = Path(__file__).resolve().parent
+from ..data.paths import PROJECT_ROOT as BASE_DIR
 DATA_DIR = BASE_DIR / "data" / "historical"
 OUTPUT_PATH = DATA_DIR / "historical_hourly_2025-11_2026-10.csv"
 

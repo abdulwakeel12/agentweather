@@ -1,9 +1,8 @@
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-BASE_DIR = Path(__file__).resolve().parent
+from ..data.paths import PROJECT_ROOT as BASE_DIR
 HISTORY_PATH = (
     BASE_DIR
     / "data"

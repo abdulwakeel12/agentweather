@@ -26,12 +26,13 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `backfill_history.py` | `tests/test_collection_paths.py` |
 | `backfill_retraining_references.py` | `run_daily_retraining.py` |
 | `src/agentweather/data/backfill_weather.py` | `backfill_history.py`, `tests/test_collection_paths.py` |
-| `build_annual_dataset.py` | None detected |
+| `src/agentweather/features/build_annual_dataset.py` | `tests/test_feature_package.py` |
 | `build_features.py` | `README.md`, `agent_workflow.py`, `check_ridge_promotion.py`, `compare_snapshot_models.py`, `forecast.py`, `prepare_retraining_snapshot.py`, `run_experimental_pipeline.py`, `tests/test_impute_inputs.py` |
-| `build_historical_dataset.py` | `backfill_history.py`, `build_annual_dataset.py` |
-| `build_hourly_dataset.py` | `README.md`, `run_pipeline.py`, `tests/test_impute_inputs.py` |
-| `build_targets.py` | `README.md` |
-| `check_air_quality.py` | `build_hourly_dataset.py`, `docs/aqicn.md`, `run_pipeline.py`, `tests/test_collection_paths.py` |
+| `src/agentweather/features/build_historical_dataset.py` | `backfill_history.py`, `src/agentweather/features/build_annual_dataset.py`, `tests/test_feature_package.py` |
+| `build_hourly_dataset.py` | `run_pipeline.py`, `tests/test_feature_package.py` |
+| `src/agentweather/features/build_hourly_dataset.py` | `README.md`, `build_hourly_dataset.py`, `tests/test_impute_inputs.py`, `tests/test_feature_package.py` |
+| `src/agentweather/features/build_targets.py` | `README.md`, `tests/test_feature_package.py` |
+| `check_air_quality.py` | `src/agentweather/features/build_hourly_dataset.py`, `docs/aqicn.md`, `run_pipeline.py`, `tests/test_collection_paths.py` |
 | `check_aqi_drift.py` | `.github/workflows/review_aqi_drift.yml` |
 | `scripts/diagnostics/check_hourly_patterns.py` | None detected |
 | `check_ridge_promotion.py` | None detected |
@@ -59,10 +60,10 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `groq_editor.py` | `experimental_agents.py`, `tests/test_agent_logging.py`, `tests/test_groq_agents.py` |
 | `hazard_rules.py` | `experimental_agents.py`, `tests/test_hazard_rules.py` |
 | `hopsworks_training_data.py` | `train_models.py` |
-| `impute_inputs.py` | `build_hourly_dataset.py`, `collect_recent_inputs.py`, `tests/test_impute_inputs.py` |
+| `src/agentweather/features/impute_inputs.py` | `src/agentweather/features/build_hourly_dataset.py`, `collect_recent_inputs.py`, `tests/test_impute_inputs.py`, `tests/test_feature_package.py` |
 | `scripts/diagnostics/inspect_hopsworks_history.py` | None detected |
 | `ledger_context.py` | `experimental_agents.py`, `tests/test_ledger_context.py` |
-| `main.py` | `build_hourly_dataset.py`, `run_pipeline.py`, `tests/test_collection_paths.py` |
+| `main.py` | `src/agentweather/features/build_hourly_dataset.py`, `run_pipeline.py`, `tests/test_collection_paths.py` |
 | `manual_drift_sync.py` | `tests/test_manual_drift_sync.py` |
 | `notify_drift.py` | `.github/workflows/save_drift_events.yml`, `tests/test_notify_drift.py` |
 | `prepare_data.py` | `.github/workflows/collect_data.yml`, `upload_air_quality.py`, `upload_weather.py`, `verify_weather.py` |
@@ -76,7 +77,7 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `run_daily_retraining.py` | `.github/workflows/daily_candidate_training.yml` |
 | `run_experimental_pipeline.py` | `.github/workflows/test_experimental_forecast.yml`, `README.md`, `dashboard.py`, `deployment/dashboard.py` |
 | `run_pipeline.py` | `.github/workflows/collect_data.yml`, `README.md`, `validate_data.py` |
-| `split_historical_data.py` | None detected |
+| `src/agentweather/features/split_historical_data.py` | `tests/test_feature_package.py` |
 | `src/agentweather/data/station_reference.py` | `src/agentweather/data/air_quality.py`, `tests/test_station_reference.py` |
 | `sync_agent_logs.py` | `.github/workflows/sync_agent_logs.yml`, `tests/test_agent_logging.py` |
 | `sync_retraining_snapshot.py` | `check_ridge_promotion.py`, `compare_snapshot_models.py`, `drift_log.py`, `forecast_ledger.py`, `run_daily_retraining.py`, `sync_agent_logs.py`, `train_snapshot_ridge.py` |
@@ -87,6 +88,7 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `tests/test_forecast_ledger.py` | `.github/workflows/sync_forecast_ledger.yml`, `.github/workflows/test_experimental_forecast.yml`, `tests/test_ledger_context.py` |
 | `tests/test_groq_agents.py` | `.github/workflows/test_experimental_forecast.yml` |
 | `tests/test_hazard_rules.py` | `.github/workflows/test_experimental_forecast.yml` |
+| `tests/test_feature_package.py` | unittest discovery |
 | `tests/test_impute_inputs.py` | `.github/workflows/collect_data.yml`, `.github/workflows/test_experimental_forecast.yml` |
 | `tests/test_ledger_context.py` | `.github/workflows/test_experimental_forecast.yml` |
 | `tests/test_manual_drift_sync.py` | None detected |

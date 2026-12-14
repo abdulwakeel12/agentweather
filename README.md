@@ -228,7 +228,7 @@ Partial scores from one run do not establish reliability. Repeated evaluation of
 | `upload_weather.py` | Upload weather records to Hopsworks |
 | `upload_air_quality.py` | Upload air-quality records to Hopsworks |
 | `build_features.py` | Build historical or inference features |
-| `build_targets.py` | Build future targets |
+| `src/agentweather/features/build_targets.py` | Build future targets |
 | `train_models.py` | Train classical regression candidates |
 | `train_statistical.py` | Train statistical forecasting candidates |
 | `train_lstm.py` | Train LSTM candidates |
@@ -348,3 +348,16 @@ The current system is a forecasting research prototype and deployed demonstratio
 - [OpenWeather](https://openweathermap.org/)
 
 Weather and air-quality outputs should retain their source and data-type labels.
+
+## Dataset commands after package migration
+
+Run the following modules from the repository root with the required inputs present. They can write datasets. The monthly backfill driver still uses `python backfill_history.py`, and the hourly pipeline still uses `python build_hourly_dataset.py`.
+
+| Task | Command |
+|---|---|
+| Combine historical sources | `python -m src.agentweather.features.build_historical_dataset` |
+| Assemble the annual dataset | `python -m src.agentweather.features.build_annual_dataset` |
+| Split by time | `python -m src.agentweather.features.split_historical_data` |
+| Build future targets after feature generation | `python -m src.agentweather.features.build_targets` |
+
+The promotion gate verifies the source hash of `build_features.py`. Keep that implementation at the repository root while existing frozen evaluation policies depend on it.

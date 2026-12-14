@@ -7,10 +7,10 @@ from unittest.mock import patch
 
 import pandas as pd
 
-import build_hourly_dataset as hourly
+from src.agentweather.features import build_hourly_dataset as hourly
 import collect_recent_inputs as collector
 from build_features import make_features, read_history
-from impute_inputs import ELIGIBLE, fill_inputs, summarize
+from src.agentweather.features.impute_inputs import ELIGIBLE, fill_inputs, summarize
 
 
 class GapTests(unittest.TestCase):

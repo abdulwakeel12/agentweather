@@ -1,8 +1,7 @@
 import csv
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent
+from ..data.paths import PROJECT_ROOT as BASE_DIR
 INPUT_PATH = (
     BASE_DIR
     / "data"
