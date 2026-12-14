@@ -48,7 +48,6 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `drift_decision.py` | `.github/workflows/save_drift_events.yml`, `test_drift_decision.py` |
 | `drift_log.py` | `.github/workflows/save_drift_events.yml`, `drift_decision.py`, `manual_drift_sync.py`, `test_drift_decision.py`, `test_manual_drift_sync.py` |
 | `eda_training.py` | None detected |
-| `enable_registry_default.py` | None detected |
 | `evaluate_baseline.py` | `evaluate_final_test.py`, `prepare_retraining_snapshot.py`, `train_lstm.py`, `train_models.py`, `train_statistical.py` |
 | `evaluate_experimental.py` | `README.md`, `evaluate_saved_cloud_runs.py`, `run_experimental_pipeline.py` |
 | `evaluate_final_test.py` | `README.md` |
@@ -67,7 +66,6 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `manual_drift_sync.py` | `test_manual_drift_sync.py` |
 | `notify_drift.py` | `.github/workflows/save_drift_events.yml`, `test_notify_drift.py` |
 | `prepare_data.py` | `.github/workflows/collect_data.yml`, `upload_air_quality.py`, `upload_weather.py`, `verify_weather.py` |
-| `prepare_registry_test.py` | None detected |
 | `prepare_retraining_snapshot.py` | `run_daily_retraining.py` |
 | `publish_dashboard_results.py` | `.github/workflows/test_experimental_forecast.yml`, `evaluate_saved_cloud_runs.py` |
 | `register_forecast_bundle.py` | None detected |
@@ -76,7 +74,7 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `review_metric_errors.py` | `.github/workflows/review_aqi_drift.yml` |
 | `review_wind_direction.py` | `.github/workflows/review_aqi_drift.yml` |
 | `run_daily_retraining.py` | `.github/workflows/daily_candidate_training.yml` |
-| `run_experimental_pipeline.py` | `.github/workflows/test_experimental_forecast.yml`, `README.md`, `dashboard.py`, `deployment/dashboard.py`, `prepare_registry_test.py` |
+| `run_experimental_pipeline.py` | `.github/workflows/test_experimental_forecast.yml`, `README.md`, `dashboard.py`, `deployment/dashboard.py` |
 | `run_pipeline.py` | `.github/workflows/collect_data.yml`, `README.md`, `validate_data.py` |
 | `split_historical_data.py` | None detected |
 | `station_reference.py` | `check_air_quality.py`, `test_station_reference.py` |
@@ -105,7 +103,7 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `upload_weather.py` | `.github/workflows/collect_data.yml`, `README.md`, `verify_weather.py` |
 | `validate_data.py` | `.github/workflows/collect_data.yml` |
 | `verify_air_quality.py` | `upload_air_quality.py` |
-| `verify_forecast_bundle.py` | `.github/workflows/test_experimental_forecast.yml`, `prepare_registry_test.py` |
+| `verify_forecast_bundle.py` | `.github/workflows/test_experimental_forecast.yml` |
 | `verify_registry_candidate.py` | None detected |
 | `verify_registry_forecasts.py` | None detected |
 | `verify_saved_models.py` | `verify_registry_forecasts.py` |
