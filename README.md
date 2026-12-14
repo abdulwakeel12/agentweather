@@ -8,16 +8,16 @@ The system produces hourly predictions for the next 24 forecast horizons.
 
 ## Dashboard
 
-**Deployed app:** [https://abdulwakeel12-agentweather-deploymentdashboard-vkwvrm.streamlit.app/]
+[Open the Karachi forecast](https://abdulwakeel12-agentweather-deploymentdashboard-vkwvrm.streamlit.app/) · [System guide](docs/system_guide.md) · [Script inventory](docs/script_inventory.md) · [Contributor setup](CONTRIBUTING.md)
 
-The dashboard contains four sections:
+Choose **Experimental recent inputs** to inspect the published forecast. Refresh reloads saved results. GitHub Actions generates forecasts separately.
 
-- **Weather Overview:** predicted values and hourly charts.
-- **Alerts and Report:** historical alert windows and factual summaries; experimental alerts are disabled.
-- **Model Performance:** historical test results and available experimental comparisons with baselines.
-- **Historical Analysis:** training-data distributions, daily trends, and hourly patterns.
-
-Users can switch between historical and experimental results. Refreshing the dashboard reloads saved files; it does not run models or call weather APIs.
+- **Weather Overview** shows hourly charts, wind speed and compass bearings.
+- **Alerts and Report** shows experimental hazard flags and the downloadable report.
+- **Agent Activity** lists saved editor outcomes and failures for the selected run.
+- **Model Performance** compares available evaluations and reviews forecast error.
+- **SHAP Explanations** explains a historical Ridge candidate, which may differ from the serving model.
+- **Historical Analysis** shows training distributions, trends and hourly patterns.
 
 ## Forecast outputs
 
@@ -34,7 +34,7 @@ Users can switch between historical and experimental results. Refreshing the das
 
 Hourly rain probabilities are not the probability of rain at any time during the entire day. Probability calibration remains unestablished.
 
-Wind-direction predictions are generated, but their dashboard display is deferred until a policy for calm or ambiguous predictions is defined.
+The experimental dashboard reports where wind comes from. Zero speed is calm. Invalid bearings are excluded from the most frequent direction.
 
 ## Data sources
 
@@ -133,7 +133,7 @@ The historical workflow connects four components:
 
 Execution logs connect the outputs of each run.
 
-Reports currently use a fixed template, not an LLM. Distribution screening does not measure forecast-error drift. Automatic retraining and external notifications are not implemented.
+The experimental graph adds rule-based hazard screening and optional Groq sentence ordering with a template fallback. Separate workflows evaluate errors, record drift decisions and can notify maintainers or request candidate training when enabled.
 
 ## Missing input policy
 
@@ -228,12 +228,12 @@ Partial scores from one run do not establish reliability. Repeated evaluation of
 | `upload_weather.py` | Upload weather records to Hopsworks |
 | `upload_air_quality.py` | Upload air-quality records to Hopsworks |
 | `build_features.py` | Build historical or inference features |
-| `build_targets.py` | Build future targets |
+| `src/agentweather/features/build_targets.py` | Build future targets |
 | `train_models.py` | Train classical regression candidates |
 | `train_statistical.py` | Train statistical forecasting candidates |
-| `train_lstm.py` | Train LSTM candidates |
-| `train_rain_probability.py` | Train rain-event probability candidates |
-| `train_wind_direction.py` | Train circular wind-direction candidates |
+| `python -m src.agentweather.models.train_lstm` | Train LSTM candidates |
+| `python -m src.agentweather.models.train_rain_probability` | Train rain-event probability candidates |
+| `python -m src.agentweather.models.train_wind_direction` | Train circular wind-direction candidates |
 | `evaluate_final_test.py` | Evaluate frozen selections on the test period |
 | `forecast.py` | Generate historical or experimental predictions |
 | `agent_workflow.py` | Run the historical LangGraph workflow |
@@ -303,6 +303,7 @@ Some scripts contain project-specific dataset dates and artifact paths. Review t
 The separate collection/upload workflow uses:
 
 - `OPENWEATHER_API_KEY`
+- `AQICN_API_TOKEN` (optional station check, see [AQICN](docs/aqicn.md))
 - `HOPSWORKS_API_KEY`
 - `HOPSWORKS_PROJECT`
 - `HOPSWORKS_HOST`
@@ -331,10 +332,10 @@ The deployment is a separate saved-results package. Changes to the root dashboar
 - Assess the ERA5-to-GFS source change more thoroughly.
 - Improve rainfall evaluation with more rain events.
 - Establish probability calibration and an alert-threshold policy.
-- Connect scheduled forecasting to durable artifact storage and dashboard updates.
-- Add forecast-error monitoring.
-- Define a controlled retraining and model-promotion process.
-- Add LLM reporting if required by the project specification.
+- Verify forecast scheduling and checkpoint recovery in the deployment environment.
+- Verify drift-log writes in Hopsworks and monitor flagged outputs.
+- Verify live retraining and review candidates before promotion.
+- Measure editor fallback rates across a longer reporting period.
 - Consolidate full-pipeline dependencies and improve reproducibility.
 
 The current system is a forecasting research prototype and deployed demonstration. It should not be presented as a validated operational warning service.
@@ -347,3 +348,27 @@ The current system is a forecasting research prototype and deployed demonstratio
 - [OpenWeather](https://openweathermap.org/)
 
 Weather and air-quality outputs should retain their source and data-type labels.
+
+## Dataset commands after package migration
+
+Run the following modules from the repository root with the required inputs present. They can write datasets. The monthly backfill driver still uses `python backfill_history.py`, and the hourly pipeline still uses `python build_hourly_dataset.py`.
+
+| Task | Command |
+|---|---|
+| Combine historical sources | `python -m src.agentweather.features.build_historical_dataset` |
+| Assemble the annual dataset | `python -m src.agentweather.features.build_annual_dataset` |
+| Split by time | `python -m src.agentweather.features.split_historical_data` |
+| Build future targets after feature generation | `python -m src.agentweather.features.build_targets` |
+
+The promotion gate verifies the source hash of `build_features.py`. Keep that implementation at the repository root while existing frozen evaluation policies depend on it.
+
+### Standalone model commands
+
+Run from the repository root. Training commands can update local model outputs.
+
+```powershell
+python -m src.agentweather.models.train_lstm
+python -m src.agentweather.models.train_rain_probability
+python -m src.agentweather.models.train_wind_direction
+python -m src.agentweather.models.compare_models
+```

@@ -7,7 +7,7 @@ import pandas as pd
 from dotenv import load_dotenv
 
 from prepare_data import prepare_source
-from upload_weather import (
+from src.agentweather.storage.upload_weather import (
     BOOLEAN_COLUMNS,
     NUMERIC_COLUMNS,
     TIMESTAMP_COLUMNS,

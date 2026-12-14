@@ -82,7 +82,7 @@ jobs:
           python -m pip check
           python -c "import hsfs; import pyarrow.flight"
       - name: Test ledger checks
-        run: python test_forecast_ledger.py
+        run: python -m unittest -v tests.test_forecast_ledger
       - name: Validate source locally
         run: python forecast_ledger.py --artifact-root ledger-source
       - name: Upload and verify ledger

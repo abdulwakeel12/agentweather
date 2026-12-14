@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from impute_inputs import fill_inputs, summarize
+from src.agentweather.features.impute_inputs import fill_inputs, summarize
 
 BASE_DIR = Path(__file__).resolve().parent
 LATITUDE = 24.8607

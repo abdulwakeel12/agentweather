@@ -4,3 +4,21 @@ __pycache__/
 *.pyc
 data/
 .vscode/
+
+# Local AgentWeather downloads and backups
+/*_source.zip
+/agentweather_audit*.zip
+/experimental-evaluation-*.zip
+/drift*reference.zip
+*.bak
+.env.*
+!.env.example
+
+# Track collection source code while keeping generated data ignored.
+!/src/agentweather/data/
+/src/agentweather/data/*
+!/src/agentweather/data/*.py
+
+# Local internship reference materials
+/docs/AgentWeather_Project_Brief 4.docx
+/docs/SHINE - Session 1 1.pptx
