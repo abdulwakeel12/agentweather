@@ -1,7 +1,7 @@
 {
-  "run_id": "20261213T232645866450_ef6da2c8",
+  "run_id": "20261214T002633044667_2b6a05a7",
   "mode": "experimental_mixed_source",
-  "started_at_utc": "2026-12-13T23:26:45.866450+00:00",
+  "started_at_utc": "2026-12-14T00:26:33.044667+00:00",
   "status": "success",
   "model_provenance": {
     "source": "hopsworks_registry",
@@ -18,25 +18,25 @@
     {
       "node": "monitor_inputs",
       "status": "success",
-      "timestamp_utc": "2026-12-13T23:26:46.969590+00:00",
+      "timestamp_utc": "2026-12-14T00:26:33.996020+00:00",
       "message": "Quality passed; distribution flags: none. Continue with fixed models; no retraining."
     },
     {
       "node": "forecast",
       "status": "success",
-      "timestamp_utc": "2026-12-13T23:26:54.567325+00:00",
-      "message": "Generated and validated 24 forecast rows. Across 23 matching hours, forecasts changed by an average of 0.06 \u00b0C and 1.45 AQI points in absolute terms. These changes compare predictions, not measured errors."
+      "timestamp_utc": "2026-12-14T00:26:39.126217+00:00",
+      "message": "Generated and validated 24 forecast rows. Across 23 matching hours, forecasts changed by an average of 0.01 \u00b0C and 0.69 AQI points in absolute terms. These changes compare predictions, not measured errors."
     },
     {
       "node": "alert_policy",
       "status": "success",
-      "timestamp_utc": "2026-12-13T23:26:55.037042+00:00",
+      "timestamp_utc": "2026-12-14T00:26:39.572732+00:00",
       "message": "Screened six metrics, 1 flagged windows. No notifications sent. Explanation: groq_sentence_ordering."
     },
     {
       "node": "report",
       "status": "success",
-      "timestamp_utc": "2026-12-13T23:26:55.462806+00:00",
+      "timestamp_utc": "2026-12-14T00:26:40.170802+00:00",
       "message": "Saved experimental report."
     }
   ],
@@ -69,15 +69,15 @@
   "report_method": "groq_sentence_ordering",
   "alerts_status": "experimental_review",
   "notifications_sent": false,
-  "generated_at_utc": "2026-12-13T23:26:55.463494+00:00",
-  "input_cutoff_utc": "2026-12-13T22:00:00+00:00",
+  "generated_at_utc": "2026-12-14T00:26:40.171263+00:00",
+  "input_cutoff_utc": "2026-12-13T23:00:00+00:00",
   "source_transition_utc": "2026-11-15T09:00:00+00:00",
-  "snapshot": "data/recent_inputs/20261213T232645919481_1decd323/recent_hourly_inputs.csv",
-  "history_rows": 9791,
+  "snapshot": "data/recent_inputs/20261214T002633076877_9cf8b4dd/recent_hourly_inputs.csv",
+  "history_rows": 9792,
   "forecast_rows": 24,
   "baseline_rows": 48,
-  "input_history_sha256": "d542558888c5eaedb9e0bc001b73d5c37e5204a265af0e80f2a1b61a268715e4",
-  "snapshot_sha256": "bcee5456fc8089ec40d709eb830d6ebd0c83f5b5814a0c57d870978aff9bff30",
+  "input_history_sha256": "aeecc30a4a049c9b20ac50be729e471116538b5cd30108df9eed54416fd5d459",
+  "snapshot_sha256": "289762514399ecc63194c1928aafd94a0311b2eb30b310b178d40737415275b2",
   "evaluation_plan_sha256": "d3028ecc42caebfe1b4fd531e0e5afe98b2bf98c48eeb356be08b87deb6c730e",
   "selected_models": {
     "us_aqi": {
@@ -114,5 +114,5 @@
     }
   },
   "accuracy_with_recent_inputs_established": false,
-  "completed_at_utc": "2026-12-13T23:26:55.800640+00:00"
+  "completed_at_utc": "2026-12-14T00:26:40.355335+00:00"
 }
