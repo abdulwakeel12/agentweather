@@ -4,3 +4,12 @@ __pycache__/
 *.pyc
 data/
 .vscode/
+
+# Local AgentWeather downloads and backups
+/*_source.zip
+/agentweather_audit*.zip
+/experimental-evaluation-*.zip
+/drift*reference.zip
+*.bak
+.env.*
+!.env.example
