@@ -207,7 +207,7 @@ class GroqChecks(unittest.TestCase):
 
     def test_report_and_alert_integration(self):
         # Test the actual nested functions without loading forecast models.
-        source_path = Path(__file__).with_name(
+        source_path = Path(__file__).resolve().parents[1].joinpath(
             "experimental_agents.py"
         )
 

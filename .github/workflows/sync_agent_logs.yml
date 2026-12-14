@@ -81,7 +81,7 @@ jobs:
           python -m pip check
           python -c "import hsfs; import pyarrow.flight"
       - name: Test audit logging
-        run: python test_agent_logging.py
+        run: python -m unittest -v tests.test_agent_logging
       - name: Validate source locally
         run: python sync_agent_logs.py --artifact-root agent-log-source
       - name: Upload and verify agent logs

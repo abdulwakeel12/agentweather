@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import pandas as pd
-import test_forecast_ledger as fixtures
+from tests import test_forecast_ledger as fixtures
 from ledger_context import previous_ledger, compare
 
 

@@ -8,7 +8,7 @@ From the repository root in the pipeline environment run
 
 ```powershell
 python -m pip check
-python -m unittest -v test_manual_drift_sync test_forecast_ledger test_ledger_context test_groq_agents test_hazard_rules test_wind_display test_station_reference test_impute_inputs
+python -m unittest discover -s tests -t . -v
 git diff --check
 ```
 
