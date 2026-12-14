@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -83,7 +84,7 @@ def events(report):
 
 def store(rows, folder):
     folder.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(folder / "history.sqlite3") as db:
+    with closing(sqlite3.connect(folder / "history.sqlite3")) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, body TEXT NOT NULL)")
         for row in rows:
             body = canonical(row)
