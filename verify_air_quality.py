@@ -46,7 +46,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", type=int, choices=(1,2), default=1)
     args = parser.parse_args()
-    from upload_air_quality import prepare_batch
+    from src.agentweather.storage.upload_air_quality import prepare_batch
     local = prepare_batch()
     load_dotenv(BASE_DIR / ".env")
     settings = {name: os.getenv(name, "").strip() for name in

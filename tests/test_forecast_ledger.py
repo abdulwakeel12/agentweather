@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
-import forecast_ledger as ledger
+from src.agentweather.storage import forecast_ledger as ledger
 
 
 class LedgerTests(unittest.TestCase):

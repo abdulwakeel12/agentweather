@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from upload_air_quality import append_new_records, prepare_batch
+from src.agentweather.storage.upload_air_quality import append_new_records, prepare_batch
 
 
 def row(identity, hour, value=10):
@@ -82,7 +82,7 @@ class AppendTests(unittest.TestCase):
 
     def test_nonfinite_local_rejected(self):
         batch=self.new.drop(columns='record_id');batch['us_aqi']=float('inf')
-        with patch('upload_air_quality.prepare_source',return_value=batch),self.assertRaises(ValueError):
+        with patch('src.agentweather.storage.upload_air_quality.prepare_source',return_value=batch),self.assertRaises(ValueError):
             prepare_batch()
 
 

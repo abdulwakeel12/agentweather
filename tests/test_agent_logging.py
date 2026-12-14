@@ -11,7 +11,7 @@ from unittest.mock import patch
 import pandas as pd
 
 from src.agentweather.agents import groq_editor as editor
-import sync_agent_logs as audit
+from src.agentweather.storage import sync_agent_logs as audit
 
 
 class AuditTests(unittest.TestCase):
