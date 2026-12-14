@@ -65,6 +65,10 @@ jobs:
             git -C "$publication_dir" push origin HEAD:main
           fi
 
+      - name: Shadow forecasts (score, artifacts only)
+        continue-on-error: true
+        run: python -m src.agentweather.models.shadow score
+
       - name: Save evaluation evidence
         if: always()
         uses: actions/upload-artifact@v7

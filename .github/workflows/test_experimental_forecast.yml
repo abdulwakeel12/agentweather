@@ -837,6 +837,10 @@ jobs:
             git -C "$publication_dir" push origin HEAD:main
           fi
 
+      - name: Shadow forecasts (generate, artifacts only)
+        continue-on-error: true
+        run: python -m src.agentweather.models.shadow generate
+
       - name: Save results and updated history
         if: always()
         uses: actions/upload-artifact@v7
