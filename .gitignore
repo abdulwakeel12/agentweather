@@ -18,3 +18,7 @@ data/
 !/src/agentweather/data/
 /src/agentweather/data/*
 !/src/agentweather/data/*.py
+
+# Local internship reference materials
+/docs/AgentWeather_Project_Brief 4.docx
+/docs/SHINE - Session 1 1.pptx
