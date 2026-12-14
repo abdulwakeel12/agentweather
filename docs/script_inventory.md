@@ -22,16 +22,16 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 |---|---|
 | `agent_workflow.py` | `README.md` |
 | `alert_agent.py` | `README.md`, `agent_workflow.py` |
-| `backfill_air_quality.py` | `backfill_history.py` |
-| `backfill_history.py` | None detected |
+| `src/agentweather/data/backfill_air_quality.py` | `backfill_history.py`, `tests/test_collection_paths.py` |
+| `backfill_history.py` | `tests/test_collection_paths.py` |
 | `backfill_retraining_references.py` | `run_daily_retraining.py` |
-| `backfill_weather.py` | `backfill_history.py` |
+| `src/agentweather/data/backfill_weather.py` | `backfill_history.py`, `tests/test_collection_paths.py` |
 | `build_annual_dataset.py` | None detected |
 | `build_features.py` | `README.md`, `agent_workflow.py`, `check_ridge_promotion.py`, `compare_snapshot_models.py`, `forecast.py`, `prepare_retraining_snapshot.py`, `run_experimental_pipeline.py`, `tests/test_impute_inputs.py` |
 | `build_historical_dataset.py` | `backfill_history.py`, `build_annual_dataset.py` |
 | `build_hourly_dataset.py` | `README.md`, `run_pipeline.py`, `tests/test_impute_inputs.py` |
 | `build_targets.py` | `README.md` |
-| `check_air_quality.py` | `build_hourly_dataset.py`, `docs/aqicn.md`, `run_pipeline.py`, `tests/test_station_reference.py` |
+| `check_air_quality.py` | `build_hourly_dataset.py`, `docs/aqicn.md`, `run_pipeline.py`, `tests/test_collection_paths.py` |
 | `check_aqi_drift.py` | `.github/workflows/review_aqi_drift.yml` |
 | `scripts/diagnostics/check_hourly_patterns.py` | None detected |
 | `check_ridge_promotion.py` | None detected |
@@ -62,7 +62,7 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `impute_inputs.py` | `build_hourly_dataset.py`, `collect_recent_inputs.py`, `tests/test_impute_inputs.py` |
 | `scripts/diagnostics/inspect_hopsworks_history.py` | None detected |
 | `ledger_context.py` | `experimental_agents.py`, `tests/test_ledger_context.py` |
-| `main.py` | `build_hourly_dataset.py`, `run_pipeline.py` |
+| `main.py` | `build_hourly_dataset.py`, `run_pipeline.py`, `tests/test_collection_paths.py` |
 | `manual_drift_sync.py` | `tests/test_manual_drift_sync.py` |
 | `notify_drift.py` | `.github/workflows/save_drift_events.yml`, `tests/test_notify_drift.py` |
 | `prepare_data.py` | `.github/workflows/collect_data.yml`, `upload_air_quality.py`, `upload_weather.py`, `verify_weather.py` |
@@ -77,7 +77,7 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `run_experimental_pipeline.py` | `.github/workflows/test_experimental_forecast.yml`, `README.md`, `dashboard.py`, `deployment/dashboard.py` |
 | `run_pipeline.py` | `.github/workflows/collect_data.yml`, `README.md`, `validate_data.py` |
 | `split_historical_data.py` | None detected |
-| `station_reference.py` | `check_air_quality.py`, `tests/test_station_reference.py` |
+| `src/agentweather/data/station_reference.py` | `src/agentweather/data/air_quality.py`, `tests/test_station_reference.py` |
 | `sync_agent_logs.py` | `.github/workflows/sync_agent_logs.yml`, `tests/test_agent_logging.py` |
 | `sync_retraining_snapshot.py` | `check_ridge_promotion.py`, `compare_snapshot_models.py`, `drift_log.py`, `forecast_ledger.py`, `run_daily_retraining.py`, `sync_agent_logs.py`, `train_snapshot_ridge.py` |
 | `sync_training_hopsworks.py` | None detected |
@@ -109,3 +109,11 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `verify_saved_models.py` | `verify_registry_forecasts.py` |
 | `verify_weather.py` | None detected |
 | `scripts/diagnostics/verify_weather_source.py` | None detected |
+| `src/agentweather/data/weather.py` | `main.py`, `tests/test_collection_paths.py` |
+| `src/agentweather/data/air_quality.py` | `check_air_quality.py`, `tests/test_collection_paths.py`, `tests/test_station_reference.py` |
+| `src/agentweather/data/paths.py` | Weather, air quality and historical collection modules |
+| `tests/test_collection_paths.py` | unittest discovery |
+
+### Collection entry points
+
+Run commands from the checkout root. The hourly pipeline still invokes `main.py` and `check_air_quality.py`. The monthly driver remains `backfill_history.py`. For individual historical clients use `python -m src.agentweather.data.backfill_weather` or `python -m src.agentweather.data.backfill_air_quality`. These commands may fetch data and write local files. Check the selected dates first.

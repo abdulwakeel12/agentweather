@@ -1,10 +1,9 @@
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pandas as pd
 import requests
 
-BASE_DIR = Path(__file__).resolve().parent
+from .paths import PROJECT_ROOT as BASE_DIR
 OUTPUT_DIR = BASE_DIR / "data" / "historical"
 
 START_DATE = "2026-10-01"

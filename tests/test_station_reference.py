@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from unittest.mock import patch
 
 import requests
-from station_reference import reference
+from src.agentweather.data.station_reference import reference
 
 
 class StationTests(unittest.TestCase):
@@ -12,7 +12,7 @@ class StationTests(unittest.TestCase):
         self.data = dict(idx=11790, city={"geo": [24.86, 67]},
                          time={"iso": "2026-12-14T13:00:00+05:00"},
                          aqi="91", attributions=[{"name": "Test agency"}])
-        mock = patch("station_reference.requests.get")
+        mock = patch("src.agentweather.data.station_reference.requests.get")
         self.get = mock.start()
         self.addCleanup(mock.stop)
         self.get.return_value.status_code = 200
@@ -59,7 +59,7 @@ class StationTests(unittest.TestCase):
         self.assertEqual(self.read()[2], "request failed")
 
     def test_check_only(self):
-        import check_air_quality as app
+        from src.agentweather.data import air_quality as app
         self.get.return_value.json.return_value = dict(
             current=dict(time="2026-12-14T10:00", us_aqi=70), latitude=25, longitude=67)
         with patch("sys.argv", ["check_air_quality.py", "--check-only"]),                 patch.object(app, "save_estimate") as save,                 patch.dict("os.environ", {"GITHUB_ACTIONS": "true", "AQICN_API_TOKEN": ""}):

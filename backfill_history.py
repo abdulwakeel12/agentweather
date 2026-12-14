@@ -3,8 +3,7 @@ import calendar
 import time
 from pathlib import Path
 
-import backfill_air_quality
-import backfill_weather
+from src.agentweather.data import backfill_air_quality, backfill_weather
 import build_historical_dataset
 
 BASE_DIR = Path(__file__).resolve().parent
