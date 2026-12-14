@@ -26,7 +26,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: agentweather-experimental-test
+  group: ${{ github.ref == 'refs/heads/main' && 'agentweather-experimental-test' || format('agentweather-preview-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -803,7 +803,15 @@ jobs:
             | tee cloud-test/pipeline.log
 
 
+      - name: Validate dashboard output in temporary storage
+        if: github.ref != 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python publish_dashboard_results.py --destination "$RUNNER_TEMP/preview/deployment/cloud_data"
+
       - name: Publish verified results to dashboard
+        if: github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail

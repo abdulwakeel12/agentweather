@@ -11,7 +11,7 @@ permissions:
 
 # Share the publication lock with forecasting to avoid competing pushes.
 concurrency:
-  group: agentweather-experimental-test
+  group: ${{ github.ref == 'refs/heads/main' && 'agentweather-experimental-test' || format('agentweather-preview-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -35,7 +35,7 @@ jobs:
           python -m pip install numpy==2.4.6 pandas==2.3.3 requests==2.34.2
           python -m pip check
 
-      - name: Evaluate saved forecasts and publish matching scores
+      - name: Evaluate saved forecasts
         shell: bash
         run: |
           set -euo pipefail
@@ -48,6 +48,12 @@ jobs:
             --destination "$publication_dir/deployment/evaluated_runs" \
             2>&1 | tee evaluation-work/batch.log
 
+      - name: Publish evaluation scores to dashboard
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          publication_dir="$RUNNER_TEMP/agentweather-evaluation-publication"
           git -C "$publication_dir" config user.name "github-actions[bot]"
           git -C "$publication_dir" config user.email \
             "41898282+github-actions[bot]@users.noreply.github.com"
