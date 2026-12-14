@@ -1,6 +1,7 @@
 """Save recent model-estimate inputs for compatibility evaluation."""
 
 import json
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -61,15 +62,55 @@ def save_json(path, content):
         handle.write("\n")
 
 
+def retry_after_seconds(value):
+    """Parse either Retry-After format. Invalid hints use local backoff."""
+    from email.utils import parsedate_to_datetime
+    from math import ceil
+
+    if not isinstance(value, str):
+        return 0
+    value = value.strip()
+    if value.isascii() and value.isdecimal():
+        return int(value) if len(value) < 10 else 10**9
+    try:
+        return max(0, ceil((parsedate_to_datetime(value) - datetime.now(UTC)).total_seconds()))
+    except (TypeError, ValueError, OverflowError, IndexError):
+        return 0
+
+
+def request_source(url, params):
+    """Retry transient failures for this GET only, within a four-minute sleep budget."""
+    remaining = 240
+    for attempt in range(3):
+        try:
+            response = requests.get(url, params=params, timeout=(15, 120))
+            response.raise_for_status()
+            return response
+        except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as error:
+            if isinstance(error, requests.exceptions.SSLError):
+                raise
+            hint = 0
+            reason = type(error).__name__
+            if isinstance(error, requests.HTTPError):
+                failed = error.response
+                if failed is None or failed.status_code not in (429, 500, 502, 503, 504):
+                    raise
+                reason = f"HTTP {failed.status_code}"
+                hint = retry_after_seconds(failed.headers.get("Retry-After"))
+            wait = max(60 * (2 ** attempt), hint)
+            if attempt == 2 or wait > remaining:
+                print(f"Open-Meteo {reason}, attempt {attempt+1}/3. "
+                      f"Retry-After seconds: {hint or 'none/elapsed'}. Stopping.", flush=True)
+                raise
+            print(f"Open-Meteo {reason}, attempt {attempt+1}/3. Retrying in {wait}s.", flush=True)
+            time.sleep(wait)
+            remaining -= wait
+
+
 def fetch_source(url, params, raw_path):
     requested_at = datetime.now(UTC)
 
-    response = requests.get(
-        url,
-        params=params,
-        timeout=(15, 120),
-    )
-    response.raise_for_status()
+    response = request_source(url, params)
 
     retrieved_at = datetime.now(UTC)
     payload = response.json()
