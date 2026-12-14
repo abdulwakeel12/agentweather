@@ -1,6 +1,6 @@
 import unittest
 from datetime import datetime, timezone, timedelta
-from src.agentweather.models.temperature_bias import adjust_temperature
+from src.agentweather.models.temperature_bias import adjust_temperature, adjust_morning
 
 
 class BiasTests(unittest.TestCase):
@@ -35,3 +35,21 @@ class BiasTests(unittest.TestCase):
     def test_other_models(self):
         with self.assertRaises(ValueError):
             adjust_temperature(20, self.start, model="previous_day")
+
+    def test_selective_all_hours(self):
+        for hour in range(24):
+            t = self.start + timedelta(hours=hour)
+            actual = adjust_morning(20, t, model='sarimax')
+            self.assertEqual(actual, self.adjust(hour) if hour < 12 else 20.)
+
+    def test_selective_boundary(self):
+        noon = datetime(2026, 12, 15, 7, tzinfo=timezone.utc)
+        self.assertEqual(adjust_morning(-1, noon, model='sarimax'), -1.)
+
+    def test_selective_invalid(self):
+        with self.assertRaises(ValueError):
+            adjust_morning(float('nan'), self.start + timedelta(hours=14), model='sarimax')
+
+    def test_selective_model(self):
+        with self.assertRaises(ValueError):
+            adjust_morning(20, self.start + timedelta(hours=14), model='other')

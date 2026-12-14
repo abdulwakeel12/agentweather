@@ -6,7 +6,7 @@ from statistics import mean
 from collections import defaultdict
 from urllib.parse import urlencode
 from urllib.request import urlopen
-from src.agentweather.models.temperature_bias import adjust_temperature
+from src.agentweather.models.temperature_bias import adjust_temperature, adjust_morning
 
 H = timedelta(hours=1)
 UTC = timezone.utc
@@ -50,7 +50,7 @@ def rows(path):
     with path.open(encoding='utf-8-sig',newline='') as f:
         return list(csv.DictReader(f))
 
-def score(ref):
+def score(ref, forward=False):
     chosen={}
     for run in sorted(Path('deployment/evaluated_runs').glob('*')):
         scores=sorted(run.glob('evaluations/*/scores.csv'))
@@ -58,8 +58,23 @@ def score(ref):
         path=scores[-1]
         m=json.loads(path.with_name('evaluation_metadata.json').read_bytes())
         o,g=dt(m['input_cutoff_utc']),dt(m['forecast_generated_at_utc'])
-        if START<=o<=END-24*H and (o not in chosen or g<chosen[o][0]):
+        eligible = START <= o <= END-24*H
+        if forward:
+            eligible = dt('2026-12-16T00:00:00+00:00') <= o < dt('2026-12-30T00:00:00+00:00')
+        if eligible and (o not in chosen or g<chosen[o][0]):
             chosen[o]=(g,path,m)
+    if forward:
+        # One optional request, only for cutoffs with complete archived temperature scores.
+        chosen = {o:item for o,item in chosen.items() if
+                  {r['method'] for r in rows(item[1]) if r['metric']=='temperature_c'
+                   and int(r['scored_hours'])==22} >= {'selected_models','previous_day'}}
+        if not chosen:
+            return []
+        params=dict(latitude=24.8607, longitude=67.0011, models='era5', timezone='UTC',
+                    hourly='temperature_2m', temperature_unit='celsius',
+                    start_date=str(min(chosen).date()), end_date=str((max(chosen)+24*H).date()))
+        with urlopen('https://archive-api.open-meteo.com/v1/archive?'+urlencode(params),timeout=60) as r:
+            ingest(ref,json.load(r))
     if not chosen: raise SystemExit('Run from the project root with evaluated runs available.')
     result=[]
     verified=0
@@ -85,7 +100,8 @@ def score(ref):
         for t in times:
             x,y=a[t]-ref[t],b[t]-ref[t]
             if not math.isfinite(x+y): raise ValueError('Invalid forecast')
-            runrows.append((o,t,x,y,adjust_temperature(a[t],t,model='sarimax')-ref[t]))
+            runrows.append((o,t,x,y,adjust_temperature(a[t],t,model='sarimax')-ref[t],
+                            adjust_morning(a[t],t,model='sarimax')-ref[t]))
         checked=0
         has_partial=False
         for r in rows(p):
@@ -113,15 +129,21 @@ def report(label,data):
     groups=defaultdict(list)
     for r in data: groups[r[1]].append(r)
     print(len(data)//22,'runs,',len(data),'pairs,',len(groups),'distinct target hours')
-    print('RMSE C                   SARIMAX   Previous   Adjusted')
-    print('Per forecast-hour     ',*(f'{rmse([v[i] for v in data]):10.4f}' for i in (2,3,4)))
-    print('Equal target weights  ',*(f'{math.sqrt(mean(mean(r[i]**2 for r in group) for group in groups.values())):10.4f}' for i in (2,3,4)))
+    print('RMSE C                   SARIMAX   Previous   Adjusted    Morning')
+    print('Per forecast-hour     ',*(f'{rmse([v[i] for v in data]):10.4f}' for i in (2,3,4,5)))
+    print('Equal target weights  ',*(f'{math.sqrt(mean(mean(r[i]**2 for r in group) for group in groups.values())):10.4f}' for i in (2,3,4,5)))
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--backups',type=Path,default=Path.cwd().parent/'AgentWeather_Backups')
     p.add_argument('--fetch',action='store_true',help='Query Open-Meteo once for Dec 4-10 ERA5 temperatures')
+    p.add_argument('--forward',action='store_true',help='Check Dec 16-29 UTC cutoffs with complete scores. At most one ERA5 request.')
     args=p.parse_args()
+    if args.forward:
+        if args.fetch:
+            p.error('Choose either --forward or --fetch')
+        report('Forward check, Dec 16-29 2026 UTC cutoffs', score({},forward=True))
+        raise SystemExit(0)
     print('Retrospective ERA5 comparison. References became available after forecast generation.')
     data=score(refs(args))
     report('Expanded Dec 1 onward, including original sample',data)
@@ -129,8 +151,8 @@ if __name__=='__main__':
     report('Only runs with all targets after Dec 4 14:00 UTC',later)
     if later:
         print('Later paired RMSE by Karachi target time, C')
-        print('Hours  Pairs    SARIMAX   Previous   Adjusted')
+        print('Hours  Pairs    SARIMAX   Previous   Adjusted    Morning')
         for i in range(4):
             part=[r for r in later if ((r[1].hour+5)%24)//6==i]
             if part:
-                print(f'{6*i:02}-{6*i+5:02} {len(part):6}',*(f'{rmse([r[j] for r in part]):10.4f}' for j in (2,3,4)))
+                print(f'{6*i:02}-{6*i+5:02} {len(part):6}',*(f'{rmse([r[j] for r in part]):10.4f}' for j in (2,3,4,5)))

@@ -25,3 +25,8 @@ def adjust_temperature(temperature_c, valid_time, *, model):
     if not isfinite(value):
         raise ValueError("Invalid temperature")
     return value - OFFSETS_C[local.hour // 6]
+
+def adjust_morning(temperature_c, valid_time, *, model):
+    """Candidate only. Keep raw SARIMAX from noon to midnight in Karachi."""
+    adjusted = adjust_temperature(temperature_c, valid_time, model=model)
+    return adjusted if valid_time.astimezone(PKT).hour < 12 else float(temperature_c)
