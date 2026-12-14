@@ -1,10 +1,10 @@
 {
-  "agent_run_id": "20261214T162706659506_d7b875a7",
+  "agent_run_id": "20261214T164136944190_9a72a06d",
   "mode": "experimental_mixed_source",
   "report_editor": {
-    "call_id": "541602446dc341f0bb8a635c3ea6c622",
+    "call_id": "163486315e03449e97b4fb65482259c5",
     "agent": "forecast_report",
-    "run_id": "20261214T162706659506_d7b875a7",
+    "run_id": "20261214T164136944190_9a72a06d",
     "provider": "groq",
     "model": "openai/gpt-oss-20b",
     "prompt_version": 1,
@@ -27,12 +27,12 @@
       "completion_tokens": 247,
       "total_tokens": 597
     },
-    "latency_ms": 460
+    "latency_ms": 450
   },
   "alert_editor": {
-    "call_id": "f18113cfe0a74f498d3f53b7061433d1",
+    "call_id": "379eee6acccd420189356c5b457f6360",
     "agent": "alert_policy_explanation",
-    "run_id": "20261214T162706659506_d7b875a7",
+    "run_id": "20261214T164136944190_9a72a06d",
     "provider": "groq",
     "model": "openai/gpt-oss-20b",
     "prompt_version": 1,
@@ -51,7 +51,7 @@
       "completion_tokens": 172,
       "total_tokens": 422
     },
-    "latency_ms": 523
+    "latency_ms": 373
   },
   "hazards": {
     "version": 1,
@@ -93,7 +93,7 @@
         "start": "2026-12-14T23:00:00+00:00",
         "end": "2026-12-15T15:00:00+00:00",
         "hours": 17,
-        "peak": 105.74054340507709,
+        "peak": 105.7405434050771,
         "severity": "Review",
         "messages": {
           "General public": "Check local air quality before strenuous outdoor activity.",
