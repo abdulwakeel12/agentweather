@@ -2,19 +2,19 @@
 
 Model estimates, not observations or current warnings.
 Accuracy with recent GFS inputs is not established.
-Run: 20261214T182655906625_f30a31b8
-Period: 14 Dec 2026, 23:00 to 15 Dec 2026, 22:00 PKT.
+Run: 20261214T192641423435_bb38d251
+Period: 15 Dec 2026, 00:00 to 15 Dec 2026, 23:00 PKT.
 
 Temperature: 20.2–25.4 °C.
-Humidity: 27.5–58.8%.
-Wind speed: 2.0–3.9 m/s.
-Highest UV Index: 4.89.
-Modelled US AQI: 105.2–116.5.
+Humidity: 26.6–59.3%.
+Wind speed: 1.6–3.9 m/s.
+Highest UV Index: 4.97.
+Modelled US AQI: 108.5–120.6.
 Total predicted precipitation: 0.10 mm.
-Individual-hour rain probabilities: 3.4% to 13.4%.
+Individual-hour rain probabilities: 2.8% to 12.9%.
 Rain-probability calibration is not established.
-Wind is forecast most often from NE (5 of 24 hours with a bearing).
-Across 23 matching hours, forecasts changed by an average of 0.21 °C and 4.23 AQI points in absolute terms. These changes compare predictions, not measured errors.
+Wind is forecast most often from NE (6 of 24 hours with a bearing).
+Across 23 matching hours, forecasts changed by an average of 0.01 °C and 4.46 AQI points in absolute terms. These changes compare predictions, not measured errors.
 
 Input monitoring: no_screening_flags
 Flagged metrics: none
@@ -25,7 +25,7 @@ Report method: groq_sentence_ordering; factual sentences rendered by code.
 ### Experimental hazard screening
 Project review thresholds only. Check official local advisories.
 Rain uses hourly accumulation. Wind uses speed. Times mark flagged forecast hours.
-- Elevated air pollution (Review) at 14 Dec 23:00 to 15 Dec 22:00 PKT — 116.52 AQI at the most extreme hour.
+- Elevated air pollution (Review) at 15 Dec 00:00 to 15 Dec 23:00 PKT — 120.61 AQI at the most extreme hour.
 
 
 Alert policy explanation:
