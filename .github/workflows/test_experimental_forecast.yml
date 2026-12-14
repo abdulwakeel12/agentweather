@@ -788,7 +788,7 @@ jobs:
             cloud-test/registry_bundle_verification.json
 
       - name: Test Groq fallback and logging
-        run: python -m unittest -v tests.test_groq_agents tests.test_hazard_rules tests.test_impute_inputs tests.test_wind_display tests.test_forecast_ledger tests.test_ledger_context
+        run: python -m unittest -v tests.test_groq_agents tests.test_hazard_rules tests.test_impute_inputs tests.test_wind_display tests.test_forecast_ledger tests.test_ledger_context tests.test_forecast_window
 
       - name: Run experimental pipeline
         env:

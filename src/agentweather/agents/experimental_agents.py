@@ -19,7 +19,7 @@ class AgentState(TypedDict):
     shared: dict
 
 
-def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=None):
+def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=None, *, future_window=False):
     folder = publication_dir or PROJECT_ROOT / "deployment/cloud_data"
     previous_data = previous_ledger(folder, origin)
     context = {"previous": previous_data}
@@ -124,7 +124,15 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=No
                 "Humidity or probability exceeds bounds."
             )
 
+        context["raw_forecast"] = frame
         context["forecast"] = frame
+        if future_window:
+            from deployment.forecast_window import build_window, label
+            display, window = build_window(frame, history, origin, datetime.now(UTC))
+            context["forecast"] = display
+            context["window"] = window
+            context["window_note"] = label(window)
+            log["forecast_window"] = context["window_note"]
         change = compare(context["previous"], frame)
         context["change"] = change
         log["ledger_comparison"] = change
@@ -209,7 +217,7 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=No
             "Accuracy with recent GFS inputs is not established.",
             f"Run: {run_id}",
             (
-                f"Period: {first:%d %b %Y, %H:%M} "
+                f"Hourly interval ends: {first:%d %b %Y, %H:%M} "
                 f"to {last:%d %b %Y, %H:%M} PKT."
             ),
             "",
@@ -229,6 +237,8 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=No
             ),
             "Rain-probability calibration is not established.",
             wind_summary(frame),
+            *([context["window_note"], "Forecast revisions compare the original model horizons."]
+              if "window_note" in context else []),
             *([describe(context["change"])] if "change" in context else []),
             "",
             "Input monitoring: " + context["monitoring"]["status"],
@@ -292,6 +302,7 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=No
                 "agent_run_id": run_id,
                 "mode": "experimental_mixed_source",
                 "report_editor": report_editor,
+                **({"future_window": context["window"]} if "window" in context else {}),
                 "alert_editor": context["alert_editor"],
                 "hazards": context["hazards"],
                 "notifications_sent": False,
@@ -393,4 +404,4 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=No
 
     save("agent_execution_log.json", log)
 
-    return context["forecast"], context["monitoring"], events
+    return context["raw_forecast"], context["monitoring"], events
