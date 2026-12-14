@@ -45,9 +45,12 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `deployment/dashboard.py` | `README.md`, `deployment/README.md` |
 | `deployment/report_agent.py` | `deployment/dashboard.py` |
 | `deployment/wind_display.py` | `deployment/dashboard.py`, `src/agentweather/agents/experimental_agents.py`, `tests/test_wind_display.py` |
-| `drift_agent.py` | `README.md`, `agent_workflow.py`, `src/agentweather/agents/experimental_agents.py` |
-| `drift_decision.py` | `.github/workflows/save_drift_events.yml`, `tests/test_drift_decision.py` |
-| `drift_log.py` | `.github/workflows/save_drift_events.yml`, `drift_decision.py`, `manual_drift_sync.py`, `tests/test_drift_decision.py`, `tests/test_manual_drift_sync.py` |
+| `drift_agent.py` | `README.md` |
+| `src/agentweather/monitoring/drift_agent.py` | `drift_agent.py`, `agent_workflow.py`, `src/agentweather/agents/experimental_agents.py` |
+| `drift_decision.py` | `.github/workflows/save_drift_events.yml` |
+| `src/agentweather/monitoring/drift_decision.py` | `drift_decision.py`, `tests/test_drift_decision.py` |
+| `drift_log.py` | `.github/workflows/save_drift_events.yml` |
+| `src/agentweather/monitoring/drift_log.py` | `drift_log.py`, `src/agentweather/monitoring/drift_decision.py`, `src/agentweather/monitoring/manual_drift_sync.py`, `tests/test_drift_decision.py`, `tests/test_manual_drift_sync.py` |
 | `eda_training.py` | None detected |
 | `evaluate_baseline.py` | `evaluate_final_test.py`, `prepare_retraining_snapshot.py`, `src/agentweather/models/train_lstm.py`, `train_models.py`, `train_statistical.py` |
 | `evaluate_experimental.py` | `README.md`, `evaluate_saved_cloud_runs.py`, `run_experimental_pipeline.py` |
@@ -64,8 +67,10 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `scripts/diagnostics/inspect_hopsworks_history.py` | None detected |
 | `src/agentweather/agents/ledger_context.py` | `src/agentweather/agents/experimental_agents.py`, `tests/test_ledger_context.py` |
 | `main.py` | `src/agentweather/features/build_hourly_dataset.py`, `run_pipeline.py`, `tests/test_collection_paths.py` |
-| `manual_drift_sync.py` | `tests/test_manual_drift_sync.py` |
-| `notify_drift.py` | `.github/workflows/save_drift_events.yml`, `tests/test_notify_drift.py` |
+| `manual_drift_sync.py` | Manual CLI |
+| `src/agentweather/monitoring/manual_drift_sync.py` | `manual_drift_sync.py`, `tests/test_manual_drift_sync.py` |
+| `notify_drift.py` | `.github/workflows/save_drift_events.yml` |
+| `src/agentweather/monitoring/notify_drift.py` | `notify_drift.py`, `tests/test_notify_drift.py` |
 | `prepare_data.py` | `.github/workflows/collect_data.yml`, `upload_air_quality.py`, `upload_weather.py`, `verify_weather.py` |
 | `prepare_retraining_snapshot.py` | `run_daily_retraining.py` |
 | `publish_dashboard_results.py` | `.github/workflows/test_experimental_forecast.yml`, `evaluate_saved_cloud_runs.py` |
@@ -80,7 +85,7 @@ Static scan of tracked Python imports, filename mentions, workflow test names an
 | `src/agentweather/features/split_historical_data.py` | `tests/test_feature_package.py` |
 | `src/agentweather/data/station_reference.py` | `src/agentweather/data/air_quality.py`, `tests/test_station_reference.py` |
 | `sync_agent_logs.py` | `.github/workflows/sync_agent_logs.yml`, `tests/test_agent_logging.py` |
-| `sync_retraining_snapshot.py` | `check_ridge_promotion.py`, `compare_snapshot_models.py`, `drift_log.py`, `forecast_ledger.py`, `run_daily_retraining.py`, `sync_agent_logs.py`, `train_snapshot_ridge.py` |
+| `sync_retraining_snapshot.py` | `check_ridge_promotion.py`, `compare_snapshot_models.py`, `src/agentweather/monitoring/drift_log.py`, `forecast_ledger.py`, `run_daily_retraining.py`, `sync_agent_logs.py`, `train_snapshot_ridge.py` |
 | `sync_training_hopsworks.py` | None detected |
 | `tests/test_agent_logging.py` | `.github/workflows/sync_agent_logs.yml` |
 | `tests/test_air_quality_append.py` | `.github/workflows/collect_data.yml` |

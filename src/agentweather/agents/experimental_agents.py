@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from langgraph.graph import END, START, StateGraph
 
-from drift_agent import assess_drift
+from src.agentweather.monitoring.drift_agent import assess_drift
 from src.agentweather.agents.groq_editor import arrange_sentences
 
 

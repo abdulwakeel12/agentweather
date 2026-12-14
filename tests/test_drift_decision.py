@@ -6,8 +6,8 @@ from pathlib import Path
 from unittest.mock import patch
 from contextlib import chdir
 
-from drift_decision import decide, git, shared_decision
-from drift_log import events
+from src.agentweather.monitoring.drift_decision import decide, git, shared_decision
+from src.agentweather.monitoring.drift_log import events
 
 
 def sample(source, now, ratio=1.6):

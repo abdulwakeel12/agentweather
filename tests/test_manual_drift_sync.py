@@ -1,9 +1,9 @@
-﻿import unittest
+import unittest
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
-import drift_log as log
-from manual_drift_sync import run
+from src.agentweather.monitoring import drift_log as log
+from src.agentweather.monitoring.manual_drift_sync import run
 
 class SyncTests(unittest.TestCase):
 
@@ -24,18 +24,18 @@ class SyncTests(unittest.TestCase):
         })
         self.path = log.store(self.rows, Path(temp.name))
 
-    @patch("drift_log.upload")
+    @patch("src.agentweather.monitoring.drift_log.upload")
     def test_preview(self, upload):
         run(self.path)
         upload.assert_not_called()
 
-    @patch("drift_log.upload")
+    @patch("src.agentweather.monitoring.drift_log.upload")
     def test_wrong_confirmation(self, upload):
         with self.assertRaises(ValueError):
             run(self.path, "incorrect")
         upload.assert_not_called()
 
-    @patch("drift_log.upload")
+    @patch("src.agentweather.monitoring.drift_log.upload")
     def test_tampering(self, upload):
         text = self.path.read_text(encoding="utf-8")
         self.path.write_text(
@@ -46,7 +46,7 @@ class SyncTests(unittest.TestCase):
             run(self.path, self.path.stem)
         upload.assert_not_called()
 
-    @patch("drift_log.upload")
+    @patch("src.agentweather.monitoring.drift_log.upload")
     def test_confirmed_upload(self, upload):
         run(self.path, self.path.stem)
         upload.assert_called_once_with(self.rows)

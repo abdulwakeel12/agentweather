@@ -2,7 +2,7 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 
-from notify_drift import prepare, publish
+from src.agentweather.monitoring.notify_drift import prepare, publish
 
 
 class NotificationTests(unittest.TestCase):

@@ -12,7 +12,7 @@ from langgraph.graph import END, START, StateGraph
 
 from alert_agent import evaluate_alerts
 from build_features import make_features
-from drift_agent import assess_drift
+from src.agentweather.monitoring.drift_agent import assess_drift
 from forecast import AgentWeatherForecaster, read_history
 from report_agent import generate_report
 
