@@ -658,7 +658,7 @@ def experimental_report(frame, run_dir):
 
 
 def experimental_performance(run_dir):
-    st.subheader("Experimental model performance")
+    st.subheader("Selected forecast scores")
     st.write(
         "Comparison with ERA5 reanalysis and CAMS estimates, "
         "not independent station observations."
@@ -781,37 +781,29 @@ def historical_performance():
         "These results do not validate the recent GFS-input experiment."
     )
 
-    summary = pd.read_csv(TEST_DIR / "regression_summary.csv")
+    from performance_summary import history
     scores = pd.read_csv(TEST_DIR / "regression_by_horizon.csv")
-    options = {
-        label: details
-        for label, details in METRICS.items()
-        if details[0] in set(summary["metric"])
-    }
-    selected = st.selectbox("Metric to compare", list(options))
+    options = {k: v for k, v in METRICS.items() if v[0] in set(scores.metric)}
+    selected = st.selectbox("Metric to compare", list(options), key="history_metric")
     metric, unit = options[selected]
-    measure = st.radio("Error measure", ["RMSE", "MAE"], horizontal=True)
-
-    rows = summary.loc[summary["metric"].eq(metric)].copy()
-    rows["Model"] = rows["model"].map(
-        lambda value: MODEL_NAMES.get(value, value)
-    )
-    column = f"mean_{measure.lower()}"
-
-    st.write("**Lower error is better.**")
-    figure = px.bar(
-        rows, x="Model", y=column,
-        color_discrete_sequence=["#2563EB"],
-    )
-    style_chart(figure, f"Mean {measure} across horizons — {unit}")
+    scope = st.radio("Forecast lead", ["All 24 leads", "Exactly +24 hours"], horizontal=True)
+    lead = 24 if scope == "Exactly +24 hours" else None
+    rows = history(scores, metric, lead)
+    rows["Model"] = rows.model.map(lambda m: MODEL_NAMES.get(m, m))
+    if lead is None:
+        st.caption("Simple mean of 24 hourly scores. Mean R² differs from R² computed on pooled predictions.")
+    else:
+        st.caption("Scores for the single target exactly 24 hours after the input cutoff.")
+    st.dataframe(rows[["Model", "rmse", "mae", "r2"]].rename(
+        columns={"rmse": "RMSE", "mae": "MAE", "r2": "R²"}).round(5), hide_index=True, width="stretch")
+    st.caption("Lower RMSE and MAE are better. Higher R² is better. The previous-day baseline uses "
+               "the value 24 hours before each target.")
+    measure = st.radio("Chart measure", ["RMSE", "MAE", "R²"], horizontal=True)
+    column = "r2" if measure == "R²" else measure.lower()
+    figure = px.bar(rows, x="Model", y=column, color_discrete_sequence=["#2563EB"])
+    style_chart(figure, measure if column == "r2" else f"{measure} · {unit}")
     st.plotly_chart(figure, width="stretch")
-    st.dataframe(
-        rows[["Model", "mean_rmse", "mean_mae"]].round(4),
-        hide_index=True,
-        width="stretch",
-    )
-
-    with st.expander("Errors by forecast horizon"):
+    with st.expander("All 24 leads · score by horizon"):
         detail = scores.loc[scores["metric"].eq(metric)].copy()
         detail["Model"] = detail["model"].map(
             lambda value: MODEL_NAMES.get(value, value)
@@ -819,7 +811,7 @@ def historical_performance():
         figure = px.line(
             detail.sort_values("horizon_hours"),
             x="horizon_hours",
-            y=measure.lower(),
+            y=column,
             color="Model",
         )
         style_chart(figure, measure)
@@ -830,7 +822,7 @@ def historical_performance():
         "beat simple baselines. These test results were not used for retuning."
     )
 
-    with st.expander("Rain probability and wind direction"):
+    with st.expander("Rain probability and wind direction · all leads"):
         for filename, title in (
             ("rain_summary.csv", "Rain probability"),
             ("wind_direction_summary.csv", "Wind direction"),
@@ -925,45 +917,55 @@ def show_period(frame, origin, generated, experimental, archived=False):
 
 
 def render_saved_aqi_review():
-    import json
-    from datetime import datetime
+    import plotly.graph_objects as go
+    from performance_summary import review_table
 
+    st.subheader("Forecast error vs validation")
+    st.caption("This saved review covers a batch of earlier forecasts. Changing the sidebar forecast "
+               "does not change it. ERA5 and CAMS provide the reference estimates.")
     path = BASE_DIR / "aqi_drift_review.json"
-    st.subheader("AQI forecast error review")
     if not path.is_file():
-        st.info("No saved AQI review is available.")
+        st.info("No saved review is available.")
         return
-
-    try:
-        review = json.loads(path.read_text(encoding="utf-8-sig"))
-        if review["metric"] != "us_aqi" or review["drift_type"] != "model_error_review":
-            raise ValueError("Unexpected report type")
-        status = {
-            "flagged_for_review_locally": "Flagged for review",
-            "below_or_equal_to_reference": "Within validation reference",
-            "insufficient_data": "Insufficient data",
-        }[review["action_taken"]]
-        checked = review.get("time_utc")
-        when = datetime.fromisoformat(checked).strftime("%d %b %Y, %H:%M UTC") if checked else "Unavailable"
-        score = review.get("score")
-        reference = review.get("threshold")
-        score_text = f"{score:.2f}" if score is not None else "Unavailable"
-        reference_text = f"{reference:.2f}" if reference is not None else "Unavailable"
-    except (OSError, ValueError, TypeError, KeyError):
-        st.warning("The saved AQI review could not be displayed.")
-        return
-
-    st.write(f"Review status: **{status}**")
-    left, right = st.columns(2)
-    left.metric("Forecast error (AQI points)", score_text)
-    right.metric("Validation reference (AQI points)", reference_text)
-    st.caption(f"Evaluated {when}. Mean RMSE across the included forecast horizons. Lower is better.")
-    st.caption("AQI reference values are CAMS model estimates.")
-    if review.get("metric_reviews"):
-        st.subheader("Forecast error by output")
-        st.dataframe(review["metric_reviews"], hide_index=True)
-        st.caption("Each output is compared with its validation error at matching forecast horizons.")
-
+    review = json.loads(path.read_text(encoding="utf-8-sig"))
+    if review["metric"] != "us_aqi" or review["drift_type"] != "model_error_review":
+        raise ValueError("Unexpected review type.")
+    if review.get("time_utc"):
+        st.caption("Reviewed " + format_time(review["time_utc"]))
+    records = review.get("metric_reviews")
+    if not records:
+        records = [dict(Output="us_aqi", Measure="RMSE", Error=review.get("score"),
+                        Reference=review.get("threshold"), Status={
+                            "flagged_for_review_locally": "Flagged for review",
+                            "below_or_equal_to_reference": "Within reference"
+                        }.get(review.get("action_taken"), "Insufficient data"))]
+    table = review_table(records)
+    flagged = table.Status.eq("Flagged for review")
+    missing = table.Status.eq("Insufficient data")
+    a, b, c = st.columns(3)
+    a.metric("Flagged for review", int(flagged.sum()))
+    b.metric("Within reference", int((~flagged & ~missing).sum()))
+    c.metric("Insufficient data", int(missing.sum()))
+    if flagged.any():
+        st.warning("Review requested for " + ", ".join(table.loc[flagged, "Output"]) + ".")
+    st.caption("A flag calls for investigation. It does not establish the cause or confirm retraining.")
+    plot = table.dropna(subset=["Difference (%)"]).sort_values("Difference (%)")
+    if not plot.empty:
+        values = plot["Difference (%)"].tolist()
+        fig = go.Figure(go.Bar(y=plot.Output.tolist(), x=values, orientation="h",
+                               marker_color=["#B45309" if v > 0 else "#137568" for v in values],
+                               hovertemplate="%{y} · %{x:+.1f}%<extra></extra>"))
+        style_chart(fig, "")
+        fig.update_layout(hovermode="closest", height=max(260, 46*len(plot)+64))
+        fig.update_xaxes(title="Error relative to validation (%)", ticksuffix="%",
+                         zeroline=True, zerolinecolor="#475569", zerolinewidth=2)
+        fig.update_yaxes(automargin=True)
+        st.plotly_chart(fig, width="stretch")
+    st.caption("Positive values mean higher error. Each output uses its own validation error at matching leads. "
+               "The chart omits missing scores and zero references. Humidity errors use percentage points.")
+    st.dataframe(table.round(5), hide_index=True, width="stretch")
+    st.download_button("Download drift review", table.to_csv(index=False).encode("utf-8-sig"),
+                       file_name="karachi_error_review.csv", mime="text/csv")
 
 
 def editor_activity(metadata):
@@ -1277,7 +1279,7 @@ def main():
         "Refreshing this page does not generate a forecast."
     )
 
-    compact = page in ("Weather Overview", "Alerts and Report", "Agent Activity") and mode == "Experimental recent inputs"
+    compact = page in ("Weather Overview", "Alerts and Report", "Agent Activity", "Model Performance") and mode == "Experimental recent inputs"
     if not compact:
         st.title("AgentWeather")
         st.caption("Weather and air-quality insights for Karachi")
@@ -1322,7 +1324,15 @@ def main():
                 "These predictions are not observed conditions or current warnings."
             )
         if page == "Model Performance":
-            render_saved_aqi_review()
+            st.title("Karachi · Model performance")
+            view = st.radio("Evaluation view", ["Drift review", "Selected forecast", "Historical test"],
+                            horizontal=True)
+            if view == "Drift review":
+                render_saved_aqi_review()
+                return
+            if view == "Historical test":
+                historical_performance()
+                return
 
         runs = list_experimental_runs()
         if not runs:
@@ -1343,6 +1353,14 @@ def main():
         )
         archived = run_dir != latest_run or run_dir.parent != CLOUD_DIR
         log, frame = load_experimental(run_dir)
+        if page == "Model Performance":
+            st.caption(("Archive or demo" if archived else "Published forecast") +
+                       " · Generated " + format_time(log["generated_at_utc"]) +
+                       " · Input cutoff " + format_time(log["input_cutoff_utc"]))
+            st.caption("Scores use the original model horizons and exclude supplemental estimates. "
+                       "Recent GFS accuracy remains unverified. R² is available under Historical test.")
+            experimental_performance(run_dir)
+            return
         if "display_extra_estimates" in log and run_dir.parent == CLOUD_DIR:
             saved_window = load_saved_report(run_dir)
             if not saved_window:
