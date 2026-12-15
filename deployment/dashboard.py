@@ -507,7 +507,7 @@ def alert_cards(frame, metadata):
     if not isinstance(hazards, dict) or hazards.get("version") != 1:
         st.warning("Compatible screening results are unavailable for this run.")
         return
-    screened = frame if "source" not in frame else frame[frame.source == "Selected models"]
+    screened = frame if "source" not in frame else frame[frame.source.isin(["Selected models", "Extended models"])]
     windows = hazards.get("windows")
     if not isinstance(windows, list):
         st.warning("The saved alert list is unavailable.")
@@ -1292,6 +1292,9 @@ def karachi_overview(frame, log, archived, source_name):
         st.warning("This forecast is over three hours old. A newer run has yet to appear here.")
     st.caption("Experimental forecast. Accuracy with GFS inputs is unverified. "
                "Values are predictions, not observations or official warnings.")
+    if "source" in frame and frame.source.eq("Extended models").any():
+        st.info(window_label({"method": "direct_ridge_logistic_v1",
+                              "tail": frame[frame.source == "Extended models"]}))
     if extra:
         st.info(f"{split} model hours + {extra} seven-day estimates. Summaries include both. "
                 "Estimates are excluded from hazard checks and model scores.")
@@ -1311,7 +1314,8 @@ def hourly_overview(frame, extra, filename, demo=False):
     import plotly.graph_objects as go
     from weather_summary import rain_label, hourly_table
 
-    split = len(frame) - extra
+    extended = int(frame.source.eq("Extended models").sum()) if "source" in frame else 0
+    split = len(frame) - extra - extended
 
     def peak(key):
         row = frame.iloc[frame[key].argmax()]
@@ -1343,7 +1347,7 @@ def hourly_overview(frame, extra, filename, demo=False):
     chart = go.Figure()
     for first, stop, name, color in [
         (0, split, "Historical replay" if demo else "Selected models", "#1D64BC"),
-        (split, 24, "7-day estimate", "#B45309"),
+        (split, 24, "Extended models" if extended else "7-day estimate", "#B45309"),
     ]:
         if first == stop:
             continue
@@ -1356,7 +1360,7 @@ def hourly_overview(frame, extra, filename, demo=False):
                               line_dash="dash" if first else "solid",
                               marker_symbol="diamond" if first else "circle")
     style_chart(chart, label)
-    chart.update_layout(height=350, showlegend=bool(extra), legend=dict(orientation="h", y=1.12),
+    chart.update_layout(height=350, showlegend=bool(extra or extended), legend=dict(orientation="h", y=1.12),
                         margin=dict(t=45), xaxis_title="Hour ending (PKT)")
     chart.update_xaxes(tickformat="%H:%M<br>%d %b", nticks=7)
     if key in ("humidity_pct", "rain_probability"):

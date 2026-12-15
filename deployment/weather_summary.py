@@ -10,7 +10,10 @@ def coverage(frame, now):
     extra = 0
     if "source" in frame:
         extra = int(frame.source.eq("7-day same-hour estimate").sum())
-        if frame.source.tolist() != ["Selected models"]*(24-extra) + ["7-day same-hour estimate"]*extra:
+        extended = int(frame.source.eq("Extended models").sum())
+        expected = (["Selected models"]*(24-extra-extended) + ["Extended models"]*extended
+                    + ["7-day same-hour estimate"]*extra)
+        if extended > 3 or (extended and extra) or frame.source.tolist() != expected:
             raise ValueError("Unexpected forecast sources.")
     return times.iloc[0]-hour, times.iloc[-1], int(((times-hour) >= now).sum()), extra
 

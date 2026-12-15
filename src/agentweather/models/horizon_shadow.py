@@ -1,4 +1,4 @@
-"""Artifact-only direct lead 25-27 models for the Karachi experimental forecast."""
+"""Experimental direct lead 25-27 models for the Karachi experimental forecast."""
 import argparse,hashlib,io,json,zipfile
 from pathlib import Path
 import numpy as np
@@ -39,9 +39,18 @@ def build(run, replay=False):
         raise ValueError('Saved window mismatch')
 
     result=[]
-    for row in saved['tail']:
+    baseline = saved.get("seven_day_tail", saved["tail"])
+    for row, published in zip(baseline, saved["tail"], strict=True):
         end=pd.Timestamp(row['valid_time_utc'])
         lead=int((end-origin)/H)
+        if "seven_day_tail" in saved:
+            if published["valid_time_utc"] != row["valid_time_utc"] or published["lead"] != lead:
+                raise ValueError("Published lead mismatch")
+            pred = {key: published[key] for key in OUT}
+            result.append(dict(lead=lead, target=end.isoformat(), training_rows=published["training_rows"],
+                               wet_examples=published["wet_examples"], raw_uv=published["raw_uv"],
+                               candidate=pred, seven_day={key:row[key] for key in OUT}))
+            continue
         pred,count,wet=predict(history,lead)
         raw_uv=float(pred['uv_index'])
         pred['uv_index']=night_adjust(raw_uv,end)

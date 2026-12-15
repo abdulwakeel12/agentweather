@@ -19,7 +19,7 @@ class AgentState(TypedDict):
     shared: dict
 
 
-def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=None, *, future_window=False):
+def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=None, *, future_window=False, extend=False):
     folder = publication_dir or PROJECT_ROOT / "deployment/cloud_data"
     previous_data = previous_ledger(folder, origin)
     context = {"previous": previous_data}
@@ -127,8 +127,9 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=No
         context["raw_forecast"] = frame
         context["forecast"] = frame
         if future_window:
-            from deployment.forecast_window import build_window, label
-            display, window = build_window(frame, history, origin, datetime.now(UTC))
+            from deployment.forecast_window import build_window, label, model_window
+            builder = model_window if extend else build_window
+            display, window = builder(frame, history, origin, datetime.now(UTC))
             context["forecast"] = display
             context["window"] = window
             context["window_note"] = label(window)

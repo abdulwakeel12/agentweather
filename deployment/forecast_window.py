@@ -44,10 +44,50 @@ def build_window(raw, history, origin, issued):
     return restore_window(raw, meta, origin, issued), meta
 
 
+EXTENDED = "direct_ridge_logistic_v1"
+
+
+def model_window(raw, history, origin, issued):
+    """Use direct models on the missing endpoints, retaining the original comparator."""
+    fallback, meta = build_window(raw, history, origin, issued)
+    if not meta["tail"]:
+        return fallback, meta
+    expected = pd.date_range(end=origin, periods=len(history), freq="h")
+    if not history.index.equals(expected):
+        raise ValueError("Extended training requires continuous hourly history")
+    for key in ("weather_retrieved_at_utc", "air_retrieved_at_utc"):
+        times = pd.to_datetime(history[key], utc=True, format="mixed")
+        if times.isna().any() or (times > issued).any():
+            raise ValueError("Unavailable inputs at forecast generation")
+    from src.agentweather.models.horizon_shadow import predict, night_adjust
+    rows = []
+    try:
+        for base in meta["tail"]:
+            end = pd.Timestamp(base["valid_time_utc"])
+            lead = int((end - origin) / HOUR)
+            pred, count, wet = predict(history, lead)
+            uv = pred["uv_index"]
+            if not np.isfinite(uv):
+                raise ValueError("Invalid UV")
+            pred["uv_index"] = night_adjust(uv, end)
+            valid = bool(np.isfinite(pred["wind_direction_deg"]) and pred["wind_speed_ms"] > 0)
+            if not valid:
+                pred["wind_direction_deg"] = None
+            rows.append(dict(pred, valid_time_utc=end.isoformat(), training_rows=count,
+                             wet_examples=wet, lead=lead, raw_uv=uv,
+                             wind_direction_vector_valid=valid))
+        extended = dict(meta, method=EXTENDED, seven_day_tail=meta["tail"], tail=rows)
+        return restore_window(raw, extended, origin, issued), extended
+    except (ValueError, FloatingPointError, np.linalg.LinAlgError) as error:
+        print("Extended forecast fallback:", error, flush=True)
+        meta["fallback_reason"] = str(error)
+        return fallback, meta
+
+
 def restore_window(raw, meta, origin, issued):
     target = endpoints(origin, issued)
     origin = pd.Timestamp(origin)
-    if (meta["method"] != METHOD or pd.Timestamp(meta["origin"]) != origin or
+    if (meta["method"] not in (METHOD, EXTENDED) or pd.Timestamp(meta["origin"]) != origin or
             meta["start"] != target[0].isoformat() or meta["end"] != target[-1].isoformat()):
         raise ValueError("Window no longer matches issue time or cutoff")
     cols = ["valid_time_utc", *VALUES, "rain_probability",
@@ -64,7 +104,8 @@ def restore_window(raw, meta, origin, issued):
     if meta["tail"]:
         tail = pd.DataFrame(meta["tail"])[cols].copy()
         tail["valid_time_utc"] = pd.to_datetime(tail.valid_time_utc, utc=True)
-        tail["source"] = "7-day same-hour estimate"
+        tail["source"] = ("Extended models" if meta["method"] == EXTENDED
+                          else "7-day same-hour estimate")
         core = pd.concat([core, tail], ignore_index=True)
     if not (pd.DatetimeIndex(core.valid_time_utc) == (target)).all():
         raise ValueError("Forecast endpoints are not consecutive")
@@ -81,6 +122,10 @@ def restore_window(raw, meta, origin, issued):
 
 def label(meta):
     count = len(meta["tail"])
+    if meta.get("method") == EXTENDED:
+        return (f"First {24-count} hours use selected models. Final {count} hours use experimental "
+                "Ridge and logistic regression forecasts. All 24 hours are screened. "
+                "The extended hours are unvalidated and excluded from original model scores.")
     if not count:
         return "All 24 intervals use selected models."
     return (f"First {24-count} intervals use selected models. Final {count} use experimental "

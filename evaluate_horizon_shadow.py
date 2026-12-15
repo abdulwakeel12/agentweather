@@ -26,7 +26,8 @@ def validate(run, read):
         if hashlib.sha256(read(name)).hexdigest() != data["hashes"][name]:
             raise ValueError("Checksum mismatch " + name)
     log = json.loads(read("execution_log.json"))
-    tail = json.loads(read("report_metadata.json"))["future_window"]["tail"]
+    window = json.loads(read("report_metadata.json"))["future_window"]
+    tail = window.get("seven_day_tail", window["tail"])
     origin = stamp(log["input_cutoff_utc"])
     issued = stamp(log["generated_at_utc"])
     created = stamp(data["created_at_utc"])
@@ -36,11 +37,14 @@ def validate(run, read):
         raise ValueError("Invalid issuance")
     ends = pd.date_range(origin + 25*H, issued.ceil("h") + 24*H, freq="h")
     rows = data["rows"]
-    for row, saved, end in zip(rows, tail, ends, strict=True):
+    for row, saved, end, published in zip(rows, tail, ends, window["tail"], strict=True):
         if (stamp(row["target"]) != end or stamp(saved["valid_time_utc"]) != end or
                 row["lead"]*H != end-origin or created > end-H):
             raise ValueError("Late or mismatched target")
         for key in METRICS:
+            if "seven_day_tail" in window and (published["valid_time_utc"] != saved["valid_time_utc"]
+                                               or row["candidate"][key] != published[key]):
+                raise ValueError("Changed extended prediction")
             if row["seven_day"][key] != saved[key]:
                 raise ValueError("Changed baseline")
             for method in ("candidate", "seven_day"):

@@ -281,7 +281,7 @@ def run_pipeline():
         result, monitoring, agent_events = run_agents(
             history=history,
             origin=origin,
-            future_window=True,
+            future_window=True, extend=True,
             forecast_fn=lambda: forecaster.forecast(
                 origin, features, history
             ),
@@ -305,7 +305,9 @@ def run_pipeline():
         window = read_json(run_dir / "report_metadata.json")["future_window"]
         restore_window(result, window, origin, generated)
         log["display_interval_endpoints_utc"] = [window["start"], window["end"]]
-        log["display_extra_estimates"] = len(window["tail"])
+        log["display_extension_method"] = window["method"]
+        log["display_extended_hours"] = len(window["tail"]) if "seven_day_tail" in window else 0
+        log["display_extra_estimates"] = len(window["tail"]) - log["display_extended_hours"]
 
         result["generated_at_utc"] = generated.isoformat()
         result["forecast_mode"] = "experimental_mixed_source"
