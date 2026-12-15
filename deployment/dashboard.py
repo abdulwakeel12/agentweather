@@ -1476,8 +1476,12 @@ def main():
             )
         if page == "Model Performance":
             st.title("Karachi · Model performance")
-            view = st.radio("Evaluation view", ["Drift review", "Selected forecast", "Historical test"],
+            view = st.radio("Evaluation view", ["Drift review", "Alert quality", "Selected forecast", "Historical test"],
                             horizontal=True)
+            if view == "Alert quality":
+                from quality_view import show
+                show(st, BASE_DIR)
+                return
             if view == "Drift review":
                 render_saved_aqi_review()
                 return

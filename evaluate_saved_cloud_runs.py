@@ -103,6 +103,8 @@ def evaluate_one(run, repository, destination, workspace):
     evaluation_target.mkdir(parents=True)
     for name in ("evaluation_metadata.json", "scores.csv", "timing.csv"):
         shutil.copy2(evaluation / name, evaluation_target / name)
+    from alert_quality import publish
+    publish(evaluation, run_dir, evaluation_target)
     files = {
         path.relative_to(prepared).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in prepared.rglob("*") if path.is_file()
