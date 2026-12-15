@@ -355,77 +355,20 @@ def style_chart(figure, label):
     return figure
 
 
-def overview(frame):
-    st.subheader("Karachi forecast overview")
-    st.caption("Cards summarize the saved 24-hour prediction period.")
+def historical_overview(frame, log):
+    from weather_summary import coverage
 
-    cards = st.columns(3)
-    cards[0].metric(
-        "Temperature range",
-        f"{frame['temperature_c'].min():.1f}–"
-        f"{frame['temperature_c'].max():.1f} °C",
-    )
-    cards[1].metric("Highest modelled AQI", f"{frame['us_aqi'].max():.1f}")
-    cards[2].metric(
-        "Total predicted precipitation",
-        f"{frame['precipitation_mm'].sum():.2f} mm",
-    )
-
-    cards = st.columns(3)
-    cards[0].metric(
-        "Humidity range",
-        f"{frame['humidity_pct'].min():.0f}–"
-        f"{frame['humidity_pct'].max():.0f}%",
-    )
-    cards[1].metric("Highest UV Index", f"{frame['uv_index'].max():.2f}")
-    cards[2].metric(
-        "Highest wind speed", f"{frame['wind_speed_ms'].max():.1f} m/s"
-    )
-
-    st.divider()
-    selected = st.selectbox("Weather metric", list(METRICS))
-    column, label = METRICS[selected]
-    chart = frame[["Time (PKT)", column]].copy()
-
-    if column == "rain_probability":
-        chart[column] *= 100
-
-    arguments = {
-        "data_frame": chart,
-        "x": "Time (PKT)",
-        "y": column,
-        "labels": {column: label},
-        "color_discrete_sequence": ["#2563EB"],
-    }
-    figure = (
-        px.bar(**arguments)
-        if column == "precipitation_mm"
-        else px.line(**arguments, markers=True)
-    )
-    style_chart(figure, label)
-
-    if column in ("humidity_pct", "rain_probability"):
-        figure.update_yaxes(range=[0, 100])
-    elif column != "temperature_c":
-        figure.update_yaxes(rangemode="tozero")
-
-    st.plotly_chart(figure, width="stretch")
-    st.caption("Saved predictions, not observed conditions. Times are PKT.")
-
-    if column == "rain_probability":
-        st.caption(
-            "Probability applies to each individual hour, not the whole day. "
-            "Probability calibration is not established."
-        )
-    elif column == "us_aqi":
-        st.caption("Air-quality references are model estimates, not station data.")
-
-    with st.expander("View hourly values"):
-        st.dataframe(
-            chart.rename(columns={column: label}).round(3),
-            hide_index=True,
-            width="stretch",
-        )
+    cutoff = pd.Timestamp(log["origin_utc"])
+    start, end, _, extra = coverage(frame, cutoff)
+    if start != cutoff or extra:
+        raise ValueError("Unexpected historical forecast window.")
+    st.title("Karachi · Historical weather overview")
+    st.write(f"**{format_time(start)} → {format_time(end)}**")
+    st.caption(f"Historical replay · Input cutoff {format_time(cutoff)} · "
+               f"Replay started {format_time(log['started_at_utc'])}")
+    st.info("This demo uses past inputs to recreate a 24-hour forecast. "
+            "The values are model predictions for that period, not observations or current warnings.")
+    hourly_overview(frame, 0, f"karachi_demo_{start.tz_convert('Asia/Karachi'):%Y%m%d}_PKT.csv", demo=True)
 
 
 def historical_alerts(alerts):
@@ -1238,8 +1181,7 @@ def ridge_explanations():
 
 
 def karachi_overview(frame, log, archived, source_name):
-    import plotly.graph_objects as go
-    from weather_summary import coverage, rain_label, hourly_table
+    from weather_summary import coverage
 
     now = pd.Timestamp.now(tz="UTC")
     issued = pd.Timestamp(log["generated_at_utc"])
@@ -1263,6 +1205,21 @@ def karachi_overview(frame, log, archived, source_name):
                 "Estimates are excluded from hazard checks and model scores.")
     elif "source" not in frame:
         st.caption("Original forecast window. Some hours may precede the issue time.")
+
+    hourly_overview(frame, extra, f"karachi_{issued:%Y%m%d_%H%M}_UTC.csv")
+    with st.expander("Forecast timing and sources"):
+        st.write("Input cutoff", format_time(log["input_cutoff_utc"]))
+        st.caption("Refresh reloads the saved forecast. Scores use the original model horizons.")
+        if extra:
+            st.write("Supplemental estimates use the same hour over seven days, including rain frequency. "
+                     "They remain unvalidated.")
+
+
+def hourly_overview(frame, extra, filename, demo=False):
+    import plotly.graph_objects as go
+    from weather_summary import rain_label, hourly_table
+
+    split = len(frame) - extra
 
     def peak(key):
         row = frame.iloc[frame[key].argmax()]
@@ -1293,7 +1250,7 @@ def karachi_overview(frame, log, archived, source_name):
     x = frame["Time (PKT)"]
     chart = go.Figure()
     for first, stop, name, color in [
-        (0, split, "Selected models", "#1D64BC"),
+        (0, split, "Historical replay" if demo else "Selected models", "#1D64BC"),
         (split, 24, "7-day estimate", "#B45309"),
     ]:
         if first == stop:
@@ -1321,17 +1278,13 @@ def karachi_overview(frame, log, archived, source_name):
         st.caption("AQI uses model estimates rather than station observations.")
     st.write(wind_summary(frame))
     table = hourly_table(frame, wind)
+    if demo:
+        table["Source"] = "Historical replay"
     with st.expander("All 24 hours · weather, air quality and wind direction"):
         st.caption("Times mark interval ends. Wind bearings show where wind comes from, clockwise from north.")
         st.dataframe(table, hide_index=True, width="stretch")
         st.download_button("Download hourly CSV", table.to_csv(index=False).encode("utf-8-sig"),
-                           file_name=f"karachi_{issued:%Y%m%d_%H%M}_UTC.csv", mime="text/csv")
-    with st.expander("Forecast timing and sources"):
-        st.write("Input cutoff", format_time(log["input_cutoff_utc"]))
-        st.caption("Refresh reloads the saved forecast. Scores use the original model horizons.")
-        if extra:
-            st.write("Supplemental estimates use the same hour over seven days, including rain frequency. "
-                     "They remain unvalidated.")
+                           file_name=filename, mime="text/csv")
 
 
 def main():
@@ -1379,7 +1332,8 @@ def main():
     )
 
     compact = page in ("Weather Overview", "Alerts and Report", "Agent Activity", "Model Performance") and mode == "Experimental recent inputs"
-    if not compact and page not in ("SHAP Explanations", "Historical Analysis"):
+    demo_weather = mode == "Historical demo" and page == "Weather Overview"
+    if not demo_weather and not compact and page not in ("SHAP Explanations", "Historical Analysis"):
         st.title("AgentWeather")
         st.caption("Weather and air-quality insights for Karachi")
 
@@ -1392,21 +1346,21 @@ def main():
             return
 
         if mode == "Historical demo":
-            st.info("Historical demonstration — not today's weather or warnings.")
+            if not demo_weather:
+                st.info("Historical demonstration — not today's weather or warnings.")
 
             if page == "Model Performance":
                 historical_performance()
                 return
 
             log, frame, alerts, monitoring, report = load_historical()
-            show_period(
-                frame, log["origin_utc"], log["started_at_utc"], False
-            )
+            if not demo_weather:
+                show_period(frame, log["origin_utc"], log["started_at_utc"], False)
             if page == "Agent Activity":
                 agent_activity(log, frame, historical=(alerts, monitoring))
                 return
             if page == "Weather Overview":
-                overview(frame)
+                historical_overview(frame, log)
             else:
                 historical_report(alerts, report)
 
