@@ -852,6 +852,16 @@ jobs:
           MKL_NUM_THREADS: "1"
         run: python -m src.agentweather.models.horizon_shadow
 
+      - name: Experimental AQI peak probabilities (artifact only)
+        if: success() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: python -m src.agentweather.models.aqi_peak
+
       - name: Save results and updated history
         if: always()
         uses: actions/upload-artifact@v7
