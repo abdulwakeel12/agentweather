@@ -528,36 +528,6 @@ def load_saved_report(run_dir):
     return report, metadata
 
 
-def show_hazards(metadata):
-    hazards = metadata.get("hazards")
-    if hazards is None:
-        st.info("This older forecast has no saved six-metric screening results.")
-        return
-    if hazards.get("version") != 1:
-        st.warning("Unknown hazard screening version.")
-        return
-    windows = hazards["windows"]
-    st.subheader("Experimental hazard flags")
-    st.caption("Six metrics • Project thresholds only • No notifications sent. "
-               "Check official local advisories. Times show the first and last flagged hours in PKT.")
-    if not windows:
-        st.info("No project thresholds crossed for this forecast.")
-    for item in windows:
-        title = f"{item['label']} · {item['severity']} · {item['hours']} h"
-        with st.expander(title):
-            period = format_time(item["start"])
-            if item["hours"] > 1:
-                period += " to " + format_time(item["end"])
-            st.write(period)
-            st.write(f"Most extreme prediction: {item['peak']:.2f} {item['unit']}")
-            for group, message in item["messages"].items():
-                st.markdown(f"**{group}** — {message}")
-    with st.expander("Screening rules"):
-        st.dataframe(pd.DataFrame(hazards["checks"]), hide_index=True)
-        st.caption("The higher severity applies to a window if any hour reaches the second level. "
-                   "Rain uses hourly amount and wind uses speed. Local thresholds are provisional.")
-
-
 def alerts_header(frame, log, archived, source_name):
     from weather_summary import coverage
     now = pd.Timestamp.now(tz="UTC")
@@ -597,7 +567,7 @@ def alert_cards(frame, metadata):
         return
     st.subheader("Forecast flags")
     st.caption(f"Six weather and air-quality categories · {len(screened)} model hours · "
-               f"{len(windows)} flagged windows")
+               f"{len(windows)} flagged {'window' if len(windows) == 1 else 'windows'}")
     if not windows:
         st.info("No project thresholds were crossed during the screened hours.")
     for item in windows:
@@ -1025,7 +995,7 @@ def editor_activity(metadata):
     return rows
 
 
-def agent_activity(log, frame, run_dir=None, historical=None):
+def agent_activity(log, frame, historical):
     st.header("Agent Activity")
     st.caption("Selected forecast • " + str(log.get("run_id") or log.get("agent_run_id", "Historical demo")))
     st.subheader("Forecast")
@@ -1040,36 +1010,79 @@ def agent_activity(log, frame, run_dir=None, historical=None):
         st.info("Call details are unavailable for the historical demo.")
         return
 
-    st.subheader("Alerts")
-    st.caption("External notifications are disabled.")
-    st.caption("The alert editor explains the policy. Model error reviews appear under Model Performance.")
 
+def run_activity(log, frame, run_dir, archived, source_name):
+    from activity_summary import timeline, drift_summary, call_summary
+    from weather_summary import coverage
+
+    now = pd.Timestamp.now(tz="UTC")
+    issued = pd.Timestamp(log["generated_at_utc"])
+    if issued > now:
+        raise ValueError("Forecast generation time is in the future.")
+    start, end, _, extra = coverage(frame, now)
+    st.title("Karachi · Agent activity")
+    st.caption(f"{source_name} · Generated {format_time(issued)} · Workflow {log['status']}")
+    if now >= end:
+        st.warning("This forecast period has ended. Activity belongs to the saved run.")
+    elif archived:
+        st.info("Viewing an archived or demo run.")
+    elif now - issued > pd.Timedelta(hours=3):
+        st.warning("This saved run is over three hours old.")
     try:
         saved = load_saved_report(run_dir)
     except ERRORS:
-        st.warning("Report verification failed. Call outcomes are unknown for this forecast.")
-        return
-    if saved is None:
-        st.info("This forecast has no saved editor records. Failure counts are unavailable.")
-        return
-    show_hazards(saved[1])
-    st.subheader("Groq activity")
-    rows = editor_activity(saved[1])
-    failed = [row for row in rows if row["Status"] == "Failed"]
-    config = [row for row in rows if row["Status"] == "Configuration error"]
-    a, b, c = st.columns(3)
-    a.metric("Successful calls", sum(row["Status"] == "Succeeded" for row in rows))
-    b.metric("Failed calls", len(failed))
-    c.metric("Skipped by setting", sum(row["Status"] == "Skipped" for row in rows))
-    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
-    st.subheader("Failed calls")
-    for row in failed + config:
-        st.warning(f"{row['Task']} • {row['Status']} • {row['Reason']}. Used the template.")
-    if any(row["Status"] == "Unknown" for row in rows):
-        st.info("Some editor records lack a call outcome.")
-    elif not failed and not config:
-        st.success("No failures recorded in these two editor records.")
-    st.caption("Counts cover the selected report’s two saved editor outcomes. Configuration errors occur before a request is sent.")
+        saved = None
+        st.warning("Report verification failed. Alert and editor details are unavailable.")
+    rows = editor_activity(saved[1]) if saved else []
+    events = timeline(log)
+    calls, failed, latency = call_summary(rows)
+    a, b, c, d = st.columns(4)
+    a.metric("Agent events", len(events) if events else "—")
+    b.metric("Groq calls sent", calls if rows and all(r["Status"] != "Unknown" for r in rows) else "—")
+    c.metric("Failed calls", failed if rows and all(r["Status"] != "Unknown" for r in rows) else "—")
+    d.metric("Mean latency", latency)
+    st.caption("Latency covers recorded requests, including failed attempts. A dash means the total or timing is unavailable.")
+    st.subheader("Agent timeline")
+    if events:
+        for event in events:
+            with st.container(border=True):
+                st.write(f"**{event['Agent']}** · {event['Time (PKT)']} PKT · {event['Status']}")
+                st.write(event["Decision"].replace(" 1 flagged windows.", " 1 flagged window.")
+                        )
+    else:
+        st.info("No agent events are available for this run.")
+    st.subheader("Data drift")
+    level, message = drift_summary(log)
+    getattr(st, level)(message)
+    st.caption("This check compares inputs with training data. Model Performance shows separate error reviews, "
+               "which can cover older forecasts. A weather alert can occur even when inputs pass screening.")
+    if saved:
+        st.caption(f"Experimental flags only. No external notifications sent. "
+                   f"Supplemental hours excluded from screening · {extra}. Check official local advisories.")
+        alert_cards(frame, saved[1])
+        st.subheader("Groq activity")
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        st.subheader("Failures and fallbacks")
+        for row in rows:
+            status = row["Status"]
+            if status == "Succeeded":
+                continue
+            text = f"{row['Task']} · {status} · {row['Reason']}. Used the saved template."
+            if status in ("Failed", "Configuration error"):
+                st.warning(text)
+            else:
+                st.info(text)
+        if all(r["Status"] == "Succeeded" for r in rows):
+            st.success("Both editor calls succeeded.")
+        st.caption("These outcomes cover this run only. Skips and configuration errors occur before a request is sent.")
+    else:
+        st.info("Saved alerts and Groq outcomes are unavailable. Failure counts are unknown.")
+    with st.expander("Run details"):
+        st.write("Run ID", run_dir.name)
+        st.write("Input cutoff", format_time(log["input_cutoff_utc"]))
+        st.write(f"Forecast period · {format_time(start)} to {format_time(end)}")
+        st.caption("Saved experimental predictions. Recent GFS accuracy is unverified. "
+                   "Forecast revisions compare predictions and do not measure accuracy.")
 
 
 def ridge_explanations():
@@ -1264,7 +1277,7 @@ def main():
         "Refreshing this page does not generate a forecast."
     )
 
-    compact = page in ("Weather Overview", "Alerts and Report") and mode == "Experimental recent inputs"
+    compact = page in ("Weather Overview", "Alerts and Report", "Agent Activity") and mode == "Experimental recent inputs"
     if not compact:
         st.title("AgentWeather")
         st.caption("Weather and air-quality insights for Karachi")
@@ -1342,6 +1355,8 @@ def main():
                            "Evaluated archive" if run_dir.parent == EVALUATED_DIR else "Bundled demo")
             if page == "Weather Overview":
                 karachi_overview(frame, log, archived, source_name)
+            elif page == "Agent Activity":
+                run_activity(log, frame, run_dir, archived, source_name)
             else:
                 alerts_header(frame, log, archived, source_name)
         else:
@@ -1366,9 +1381,7 @@ def main():
                 archived=archived,
             )
 
-        if page == "Agent Activity":
-            agent_activity(log, frame, run_dir=run_dir)
-        elif page == "Alerts and Report":
+        if page == "Alerts and Report":
             experimental_report(frame, run_dir)
         elif not compact:
             experimental_performance(run_dir)
