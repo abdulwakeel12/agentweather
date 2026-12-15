@@ -1055,6 +1055,103 @@ def ridge_explanations():
         st.dataframe(frame.sort_values("Mean absolute SHAP", ascending=False), hide_index=True)
 
 
+def karachi_overview(frame, log, archived, source_name):
+    import plotly.graph_objects as go
+    from weather_summary import coverage, rain_label, hourly_table
+
+    now = pd.Timestamp.now(tz="UTC")
+    issued = pd.Timestamp(log["generated_at_utc"])
+    if issued > now:
+        raise ValueError("Forecast generation time is in the future.")
+    start, end, left, extra = coverage(frame, now)
+    split = len(frame) - extra
+    st.title("Karachi · 24-hour forecast")
+    st.write(f"**{format_time(start)} → {format_time(end)}**")
+    st.caption(f"{source_name} · Generated {format_time(issued)} · {left} full hours remaining")
+    if now >= end:
+        st.warning("This saved forecast has ended.")
+    elif archived:
+        st.info("You are viewing a saved run from the archive or demo.")
+    elif now - issued > pd.Timedelta(hours=3):
+        st.warning("This forecast is over three hours old. A newer run has yet to appear here.")
+    st.caption("Experimental forecast. Accuracy with GFS inputs is unverified. "
+               "Values are predictions, not observations or official warnings.")
+    if extra:
+        st.info(f"{split} model hours + {extra} seven-day estimates. Summaries include both. "
+                "Estimates are excluded from hazard checks and model scores.")
+    elif "source" not in frame:
+        st.caption("Original forecast window. Some hours may precede the issue time.")
+
+    def peak(key):
+        row = frame.iloc[frame[key].argmax()]
+        time = row["Time (PKT)"].strftime("%d %b %H:%M")
+        return time + (" · estimate" if row.get("source") == "7-day same-hour estimate" else "")
+
+    t, h = frame.temperature_c, frame.humidity_pct
+    wind = [bearing(r) for r in frame.to_dict("records")]
+    rain = frame.rain_probability.max()
+    cards = [
+        ("Temperature", f"{t.min():.1f}–{t.max():.1f} °C", "High at " + peak("temperature_c")),
+        ("Peak US AQI", f"{frame.us_aqi.max():.1f}", "Peak at " + peak("us_aqi")),
+        ("Total precipitation", f"{frame.precipitation_mm.sum():.2f} mm",
+         f"Peak hourly rain chance {rain_label(rain)}"),
+        ("Humidity", f"{h.min():.0f}–{h.max():.0f}%", "High at " + peak("humidity_pct")),
+        ("Peak UV index", f"{frame.uv_index.max():.2f}", "Peak at " + peak("uv_index")),
+        ("Peak wind speed", f"{frame.wind_speed_ms.max():.1f} m/s",
+         "Direction at peak · " + wind[frame.wind_speed_ms.argmax()]),
+    ]
+    for offset in (0, 3):
+        for col, (title, value, detail) in zip(st.columns(3), cards[offset:offset+3]):
+            col.metric(title, value)
+            col.caption(detail)
+
+    selected = st.selectbox("Hourly forecast · select a metric", list(METRICS))
+    key, label = METRICS[selected]
+    y = frame[key] * (100 if key == "rain_probability" else 1)
+    x = frame["Time (PKT)"]
+    chart = go.Figure()
+    for first, stop, name, color in [
+        (0, split, "Selected models", "#1D64BC"),
+        (split, 24, "7-day estimate", "#B45309"),
+    ]:
+        if first == stop:
+            continue
+        args = dict(x=x.iloc[first:stop].tolist(), y=y.iloc[first:stop].tolist(),
+                    name=name, marker_color=color)
+        if key == "precipitation_mm":
+            chart.add_bar(**args)
+        else:
+            chart.add_scatter(**args, mode="lines+markers", line_color=color,
+                              line_dash="dash" if first else "solid",
+                              marker_symbol="diamond" if first else "circle")
+    style_chart(chart, label)
+    chart.update_layout(height=350, showlegend=bool(extra), legend=dict(orientation="h", y=1.12),
+                        margin=dict(t=45), xaxis_title="Hour ending (PKT)")
+    chart.update_xaxes(tickformat="%H:%M<br>%d %b", nticks=7)
+    if key in ("humidity_pct", "rain_probability"):
+        chart.update_yaxes(range=[0, 100])
+    elif key != "temperature_c":
+        chart.update_yaxes(rangemode="tozero")
+    st.plotly_chart(chart, width="stretch")
+    if key == "rain_probability":
+        st.caption("Each probability covers one hour. Calibration remains unverified.")
+    if key == "us_aqi":
+        st.caption("AQI uses model estimates rather than station observations.")
+    st.write(wind_summary(frame))
+    table = hourly_table(frame, wind)
+    with st.expander("All 24 hours · weather, air quality and wind direction"):
+        st.caption("Times mark interval ends. Wind bearings show where wind comes from, clockwise from north.")
+        st.dataframe(table, hide_index=True, width="stretch")
+        st.download_button("Download hourly CSV", table.to_csv(index=False).encode("utf-8-sig"),
+                           file_name=f"karachi_{issued:%Y%m%d_%H%M}_UTC.csv", mime="text/csv")
+    with st.expander("Forecast timing and sources"):
+        st.write("Input cutoff", format_time(log["input_cutoff_utc"]))
+        st.caption("Refresh reloads the saved forecast. Scores use the original model horizons.")
+        if extra:
+            st.write("Supplemental estimates use the same hour over seven days, including rain frequency. "
+                     "They remain unvalidated.")
+
+
 def main():
     st.set_page_config(page_title="AgentWeather | Karachi", layout="wide")
     st.markdown(
@@ -1099,8 +1196,10 @@ def main():
         "Refreshing this page does not generate a forecast."
     )
 
-    st.title("AgentWeather")
-    st.caption("Weather and air-quality insights for Karachi")
+    compact = page == "Weather Overview" and mode == "Experimental recent inputs"
+    if not compact:
+        st.title("AgentWeather")
+        st.caption("Weather and air-quality insights for Karachi")
 
     try:
         if page == "SHAP Explanations":
@@ -1136,10 +1235,11 @@ def main():
                 st.caption("Input distribution screening is not an accuracy guarantee.")
             return
 
-        st.warning(
-            "Experimental — accuracy with recent GFS inputs is not established. "
-            "These predictions are not observed conditions or current warnings."
-        )
+        if not compact:
+            st.warning(
+                "Experimental — accuracy with recent GFS inputs is not established. "
+                "These predictions are not observed conditions or current warnings."
+            )
         if page == "Model Performance":
             render_saved_aqi_review()
 
@@ -1169,43 +1269,37 @@ def main():
             window = saved_window[1]["future_window"]
             frame = prepare_display(restore_window(
                 frame, window, log["input_cutoff_utc"], log["generated_at_utc"]))
-            st.info(window_label(window))
-            remaining = int(((frame.valid_time_utc - pd.Timedelta(hours=1))
-                             >= pd.Timestamp.now(tz="UTC")).sum())
-            st.caption(f"24 complete intervals at generation. Times mark interval ends. "
-                       f"{remaining} full intervals remain as of this page refresh. "
-                       "Model performance uses the original cutoff horizons.")
+        if compact:
+            source_name = ("Published forecast" if run_dir.parent == CLOUD_DIR else
+                           "Evaluated archive" if run_dir.parent == EVALUATED_DIR else "Bundled demo")
+            karachi_overview(frame, log, archived, source_name)
         else:
-            st.caption("Original model horizons from the input cutoff. Some intervals "
-                       "may have started before generation.")
-        if run_dir.parent == CLOUD_DIR:
-            st.caption("Source: published cloud workflow output.")
-        elif run_dir.parent == EVALUATED_DIR:
-            st.caption("Source: evaluated cloud forecast archive.")
-        else:
-            st.info("Bundled demonstration run; this is not the latest cloud feed.")
-        show_period(
-            frame, log["input_cutoff_utc"], log["generated_at_utc"], True,
-            archived=archived,
-        )
+            if "display_extra_estimates" in log and run_dir.parent == CLOUD_DIR:
+                st.info(window_label(window))
+                remaining = int(((frame.valid_time_utc - pd.Timedelta(hours=1))
+                                 >= pd.Timestamp.now(tz="UTC")).sum())
+                st.caption(f"24 complete intervals at generation. Times mark interval ends. "
+                           f"{remaining} full intervals remain as of this page refresh. "
+                           "Model performance uses the original cutoff horizons.")
+            else:
+                st.caption("Original model horizons from the input cutoff. Some intervals "
+                           "may have started before generation.")
+            if run_dir.parent == CLOUD_DIR:
+                st.caption("Source: published cloud workflow output.")
+            elif run_dir.parent == EVALUATED_DIR:
+                st.caption("Source: evaluated cloud forecast archive.")
+            else:
+                st.info("Bundled demonstration run; this is not the latest cloud feed.")
+            show_period(
+                frame, log["input_cutoff_utc"], log["generated_at_utc"], True,
+                archived=archived,
+            )
 
-        if page == "Weather Overview":
-            overview(frame)
-            st.subheader("Hourly wind direction")
-            st.write(wind_summary(frame))
-            st.caption("Wind comes from the direction shown. Degrees run clockwise from north. "
-                       "Zero speed is calm. Missing or invalid bearings are excluded.")
-            hourly = frame[["Time (PKT)", "wind_speed_ms"]].copy()
-            hourly.columns = ["Time (PKT)", "Speed (m/s)"]
-            hourly["Wind from"] = [bearing(row) for row in frame.to_dict("records")]
-            if "source" in frame:
-                hourly["Source"] = frame["source"]
-            st.dataframe(hourly, hide_index=True, width="stretch")
-        elif page == "Agent Activity":
+        if page == "Agent Activity":
             agent_activity(log, frame, run_dir=run_dir)
         elif page == "Alerts and Report":
             experimental_report(frame, run_dir)
-        else:
+        elif not compact:
             experimental_performance(run_dir)
 
         with st.expander("System Status"):
