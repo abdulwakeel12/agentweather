@@ -2,7 +2,7 @@
 
 Model estimates, not observations or current warnings.
 Accuracy with recent GFS inputs is not established.
-Run: 20261215T141942487121_cfa11789
+Run: 20261215T142635896269_ce154c87
 Hourly interval ends: 15 Dec 2026, 21:00 to 16 Dec 2026, 20:00 PKT.
 
 Temperature: 20.3–25.9 °C.
@@ -16,7 +16,7 @@ Rain-probability calibration is not established.
 Wind is forecast most often from SW (7 of 24 hours with a bearing).
 First 22 intervals use selected models. Final 2 use experimental seven-day same-hour estimates, including historical rain frequency. These extra estimates are unvalidated and excluded from model scores and hazard checks.
 Forecast revisions compare the original model horizons.
-Across 23 matching hours, forecasts changed by an average of 0.06 °C and 0.95 AQI points in absolute terms. These changes compare predictions, not measured errors.
+Previous forecast comparison unavailable (not_earlier).
 
 Input monitoring: no_screening_flags
 Flagged metrics: none
