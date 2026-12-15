@@ -840,11 +840,67 @@ def historical_performance():
 
 
 def historical_analysis():
-    st.subheader("Historical patterns")
-    st.write(
-        "Training data: November 2025 to July 2026. "
-        "ERA5 weather and CAMS modelled air quality."
-    )
+    st.title("Karachi · Historical analysis")
+    st.caption("November 2025 to July 2026 · ERA5 weather and CAMS modelled air quality. "
+               "These training data stay the same when you change the sidebar forecast.")
+    path = EDA_DIR / "summary.json"
+    if path.is_file():
+        metrics = json.loads(path.read_text(encoding="utf-8"))
+        left, right = st.columns(2)
+        key = left.selectbox("Weather or air quality", list(metrics),
+                             format_func=lambda k: metrics[k]["label"])
+        item = metrics[key]
+        views = ["Daily trend", "By hour", "Distribution"]
+        if key == "wind_direction_deg":
+            views = ["Distribution"]
+        view = right.selectbox("View", views)
+        label = item["label"]
+        if "wet" in item:
+            st.write(f"**{item['wet']:,} of {item['n']:,} hours** had more than 0 mm. "
+                     "This historical frequency doesn’t predict the chance of rain today.")
+        if view == "Distribution":
+            counts, edges = item["hist"]
+            bins = [f"{a:.3g} to {b:.3g}" for a, b in zip(edges, edges[1:])]
+            if key == "wind_direction_deg":
+                st.write("Wind direction shows where the wind came from. Both 0° and 360° mean north.")
+            elif "wet" in item and item["wet"]:
+                if st.checkbox("Show only hours above 0 mm"):
+                    counts, edges = item["positive"]
+                    bins = [f"{a:.3g} to {b:.3g}" for a, b in zip(edges, edges[1:])]
+            peak = counts.index(max(counts))
+            st.write(f"The most common range was **{bins[peak]}** ({counts[peak]:,} hours).")
+            fig = px.bar(x=[(a+b)/2 for a,b in zip(edges, edges[1:])], y=counts,
+                         labels={"x": label, "y": "Hours"}, hover_name=bins)
+            fig.update_layout(bargap=0.04)
+            st.caption("Each bar counts hours in a range. The first range can include small positive values.")
+        else:
+            hourly = view == "By hour"
+            values = item["hourly" if hourly else "daily"]
+            x = ([f"{hour:02d}:00" for hour in range(24)] if hourly else
+                 pd.date_range("2025-11-01", periods=len(values)).strftime("%Y-%m-%d").tolist())
+            stat = "Hourly average" if hourly else item["stat"]
+            axis = "Hour in Karachi (PKT)" if hourly else "Date (UTC)"
+            if not hourly and "wet" in item:
+                label = label.replace("mm/hour", "mm")
+            peak = values.index(max(values))
+            when = x[peak] + " PKT" if hourly else x[peak] + " UTC"
+            st.write(f"**{stat}** was highest at **{when}** ({max(values):.3g}).")
+            fig = px.line(x=x, y=values, labels={"x": axis, "y": f"{stat} · {label}"},
+                          markers=hourly)
+            if hourly:
+                fig.update_xaxes(type="category", dtick=3)
+                st.caption("Each point averages the same local hour across the training period.")
+                if key in ("temperature_c", "humidity_pct"):
+                    st.caption("The abrupt changes also appear in the source data.")
+        fig.update_layout(height=380, margin=dict(t=15, b=15))
+        st.plotly_chart(fig, use_container_width=True)
+        with st.expander("Compare all metrics in the original charts"):
+            historical_charts()
+    else:
+        historical_charts()
+
+
+def historical_charts():
     choices = {
         "Seasonal trends": (
             "02_daily_trends.png",
@@ -1323,7 +1379,7 @@ def main():
     )
 
     compact = page in ("Weather Overview", "Alerts and Report", "Agent Activity", "Model Performance") and mode == "Experimental recent inputs"
-    if not compact and page != "SHAP Explanations":
+    if not compact and page not in ("SHAP Explanations", "Historical Analysis"):
         st.title("AgentWeather")
         st.caption("Weather and air-quality insights for Karachi")
 
