@@ -717,8 +717,12 @@ def experimental_performance(run_dir):
     )
 
 
-def historical_performance():
-    st.subheader("Historical model performance")
+def historical_performance(demo=False):
+    if demo:
+        st.title("Karachi · Historical model performance")
+        st.caption("These scores cover the October test period. The November demo replay is separate.")
+    else:
+        st.subheader("Historical model performance")
     st.write(
         "October 2026 held-out testing: 720 prediction times, "
         "with forecast horizons from 1 to 24 hours."
@@ -747,10 +751,19 @@ def historical_performance():
                "the value 24 hours before each target.")
     measure = st.radio("Chart measure", ["RMSE", "MAE", "R²"], horizontal=True)
     column = "r2" if measure == "R²" else measure.lower()
-    figure = px.bar(rows, x="Model", y=column, color_discrete_sequence=["#2563EB"])
+    best = rows[column].max() if column == "r2" else rows[column].min()
+    winners = rows.loc[rows[column].eq(best), "Model"]
+    direction = "Highest" if column == "r2" else "Lowest"
+    st.write(f"**{direction} {measure}** · {', '.join(winners)} ({best:.5f})")
+    colors = {name: ("#64748B" if "baseline" in name.lower() else "#1564BC")
+              for name in rows["Model"]}
+    figure = px.bar(rows, x="Model", y=column, color="Model", color_discrete_map=colors,
+                    text=column, labels={column: measure})
+    figure.update_traces(texttemplate="%{y:.5f}", textposition="outside", cliponaxis=False)
+    figure.update_layout(showlegend=False, barmode="overlay")
     style_chart(figure, measure if column == "r2" else f"{measure} · {unit}")
     st.plotly_chart(figure, width="stretch")
-    with st.expander("All 24 leads · score by horizon"):
+    with st.expander("Compare scores from 1 to 24 hours ahead"):
         detail = scores.loc[scores["metric"].eq(metric)].copy()
         detail["Model"] = detail["model"].map(
             lambda value: MODEL_NAMES.get(value, value)
@@ -759,8 +772,10 @@ def historical_performance():
             detail.sort_values("horizon_hours"),
             x="horizon_hours",
             y=column,
-            color="Model",
+            color="Model", markers=True,
+            labels={"horizon_hours": "Hours ahead", column: measure},
         )
+        figure.update_xaxes(tickvals=[1, 3, 6, 9, 12, 15, 18, 21, 24])
         style_chart(figure, measure)
         st.plotly_chart(figure, width="stretch")
 
@@ -775,8 +790,17 @@ def historical_performance():
             ("wind_direction_summary.csv", "Wind direction"),
         ):
             st.markdown(f"**{title}**")
+            table = pd.read_csv(TEST_DIR / filename)
+            table["model"] = table["model"].map(
+                lambda m: MODEL_NAMES.get(m, m.replace("_", " ").capitalize())
+            )
             st.dataframe(
-                pd.read_csv(TEST_DIR / filename),
+                table.rename(columns={
+                    "model": "Model", "mean_brier_score": "Mean Brier score",
+                    "mean_angular_mae_deg": "Mean angular MAE (°)",
+                    "mean_angular_rmse_deg": "Mean angular RMSE (°)",
+                    "horizons_evaluated": "Forecast leads",
+                }),
                 hide_index=True,
                 width="stretch",
             )
@@ -1400,7 +1424,9 @@ def main():
     )
 
     compact = page in ("Weather Overview", "Alerts and Report", "Agent Activity", "Model Performance") and mode == "Experimental recent inputs"
-    demo_compact = mode == "Historical demo" and page in ("Weather Overview", "Alerts and Report", "Agent Activity")
+    demo_compact = mode == "Historical demo" and page in (
+        "Weather Overview", "Alerts and Report", "Agent Activity", "Model Performance"
+    )
     if not demo_compact and not compact and page not in ("SHAP Explanations", "Historical Analysis"):
         st.title("AgentWeather")
         st.caption("Weather and air-quality insights for Karachi")
@@ -1418,7 +1444,7 @@ def main():
                 st.info("Historical demonstration — not today's weather or warnings.")
 
             if page == "Model Performance":
-                historical_performance()
+                historical_performance(demo=True)
                 return
 
             log, frame, alerts, monitoring, report = load_historical()
