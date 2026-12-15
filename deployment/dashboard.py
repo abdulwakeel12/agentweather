@@ -398,18 +398,49 @@ def historical_alerts(alerts):
     st.caption("Rain alerts are disabled. No notifications were sent.")
 
 
-def historical_report(alerts, report):
-    historical_alerts(alerts)
-    st.divider()
-    st.subheader("Weather report")
-    st.caption("Factual template based on saved predictions.")
+def historical_report(alerts, report, frame):
+    from weather_summary import coverage
 
-    parts = report.split("## Weather outlook", 1)
-    narrative = (
-        parts[1].split("## Historical alert evaluation", 1)[0]
-        if len(parts) == 2 else report
-    )
-    st.markdown(narrative)
+    origin = pd.Timestamp(alerts["prediction_time_utc"])
+    start, end, _, _ = coverage(frame, origin)
+    st.title("Karachi · Historical alerts and report")
+    st.write(f"**{format_time(start)} → {format_time(end)}**")
+    st.caption(f"Historical replay · Checked {format_time(alerts['evaluated_at_utc'])}")
+    st.info("This replay checked predicted air quality and UV only. "
+            "These saved flags are historical. No current warnings are shown.")
+    st.subheader("Forecast flags")
+    names = {"us_aqi": "US AQI", "uv_index": "UV index"}
+    st.caption("Times below mark hour endings in Karachi. Each category describes the peak.")
+    for alert in alerts["alerts"]:
+        name = names.get(alert["metric"], alert["metric"])
+        hours = alert["flagged_hours"]
+        first = format_time(alert["first_target_time_utc"])
+        last = format_time(alert["last_target_time_utc"])
+        span = first if first == last else f"{first} → {last}"
+        with st.container(border=True):
+            st.markdown(f"**{name} · {alert['category_at_peak']}**")
+            st.write(f"**{hours} flagged {'hour' if hours == 1 else 'hours'}** · {span}")
+            st.write(f"Peak {name} **{alert['peak_predicted_value']:.2f}** "
+                     f"at {format_time(alert['peak_target_time_utc'])}")
+    if not alerts["alerts"]:
+        st.write("No saved AQI or UV flags.")
+    with st.expander("How the demo checked the forecast"):
+        st.write(f"Checked {alerts['forecast_rows_checked']} hourly predictions.")
+        for key, rule in alerts["rules"].items():
+            st.write(f"**{names.get(key, key)}** · {rule}")
+        st.caption("Rain alerts were disabled. Alert accuracy has not been assessed.")
+        if alerts.get("notifications_sent") is False:
+            st.caption("No notifications were sent.")
+    st.subheader("Karachi weather brief")
+    t, h, speed = frame.temperature_c, frame.humidity_pct, frame.wind_speed_ms
+    st.write(f"The models predicted **{t.min():.1f}–{t.max():.1f} °C** in Karachi, "
+             f"with humidity of {h.min():.0f}–{h.max():.0f}% and wind speeds of "
+             f"{speed.min():.1f}–{speed.max():.1f} m/s.")
+    st.write(f"Total predicted precipitation was **{frame.precipitation_mm.sum():.2f} mm**. "
+             f"The highest rain chance for any single hour was {frame.rain_probability.max():.1%}.")
+    st.caption("Hourly rain probabilities are uncalibrated. The brief uses the saved model output.")
+    with st.expander("Read the original historical report"):
+        st.markdown(report)
     st.download_button(
         "Download complete report",
         report,
@@ -1332,8 +1363,8 @@ def main():
     )
 
     compact = page in ("Weather Overview", "Alerts and Report", "Agent Activity", "Model Performance") and mode == "Experimental recent inputs"
-    demo_weather = mode == "Historical demo" and page == "Weather Overview"
-    if not demo_weather and not compact and page not in ("SHAP Explanations", "Historical Analysis"):
+    demo_compact = mode == "Historical demo" and page in ("Weather Overview", "Alerts and Report")
+    if not demo_compact and not compact and page not in ("SHAP Explanations", "Historical Analysis"):
         st.title("AgentWeather")
         st.caption("Weather and air-quality insights for Karachi")
 
@@ -1346,7 +1377,7 @@ def main():
             return
 
         if mode == "Historical demo":
-            if not demo_weather:
+            if not demo_compact:
                 st.info("Historical demonstration — not today's weather or warnings.")
 
             if page == "Model Performance":
@@ -1354,7 +1385,7 @@ def main():
                 return
 
             log, frame, alerts, monitoring, report = load_historical()
-            if not demo_weather:
+            if not demo_compact:
                 show_period(frame, log["origin_utc"], log["started_at_utc"], False)
             if page == "Agent Activity":
                 agent_activity(log, frame, historical=(alerts, monitoring))
@@ -1362,7 +1393,7 @@ def main():
             if page == "Weather Overview":
                 historical_overview(frame, log)
             else:
-                historical_report(alerts, report)
+                historical_report(alerts, report, frame)
 
             with st.expander("System Status"):
                 st.write("Workflow:", log["status"])
