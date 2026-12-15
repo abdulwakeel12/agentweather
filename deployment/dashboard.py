@@ -20,6 +20,7 @@ TEST_DIR = DATA_DIR / "evaluation/final_test_20261121T112620710620"
 EDA_DIR = DATA_DIR / "eda/training"
 EXPERIMENT_DIR = DATA_DIR / "experimental_forecasts"
 CLOUD_DIR = BASE_DIR / "cloud_data" / "experimental_forecasts"
+HISTORY_DIR = BASE_DIR / "forecast_history"
 EVALUATED_DIR = BASE_DIR / "evaluated_runs"
 
 HISTORICAL_MODE = "retrospective_historical_demo"
@@ -156,32 +157,29 @@ def load_historical():
 
 
 def list_experimental_runs():
-    runs = []
-    paths = [
-        *EXPERIMENT_DIR.glob("*/execution_log.json"),
-        *CLOUD_DIR.glob("*/execution_log.json"),
-        *EVALUATED_DIR.glob("*/execution_log.json"),
-    ]
-    for path in sorted(paths, key=lambda item: item.parent.name, reverse=True):
-        try:
-            log = read_json(path)
-            if (
-                log.get("status") == "success"
-                and log.get("mode") == EXPERIMENTAL_MODE
-                and log.get("run_id") == path.parent.name
-                and (path.parent / "forecast.csv").is_file()
-                and (path.parent / "baseline_predictions.csv").is_file()
-            ):
-                runs.append(path.parent)
-        except ERRORS:
-            continue
-    return sorted(
-        runs,
-        key=lambda path: pd.Timestamp(
-            read_json(path / "execution_log.json")["generated_at_utc"]
-        ),
-        reverse=True,
-    )
+    # A scored copy supersedes the same archived run. Keep the live copy first.
+    runs = {}
+    for parent in (CLOUD_DIR, EVALUATED_DIR, HISTORY_DIR, EXPERIMENT_DIR):
+        for path in parent.glob("*/execution_log.json"):
+            folder = path.parent
+            if folder.name in runs:
+                continue
+            try:
+                log = read_json(path)
+                stamp = pd.Timestamp(log["generated_at_utc"])
+                if (log.get("status") == "success"
+                        and log.get("mode") == EXPERIMENTAL_MODE
+                        and log.get("run_id") == folder.name
+                        and stamp.tzinfo is not None
+                        and (folder / "forecast.csv").is_file()
+                        and (folder / "baseline_predictions.csv").is_file()
+                        and (parent == EXPERIMENT_DIR or
+                             ((parent.parent if parent == CLOUD_DIR else folder)
+                              / "publication.json").is_file())):
+                    runs[folder.name] = (stamp, folder)
+            except ERRORS:
+                continue
+    return [folder for _, folder in sorted(runs.values(), reverse=True)]
 
 
 def forecast_label(path, latest_run):
@@ -192,9 +190,11 @@ def forecast_label(path, latest_run):
     label = timestamp.tz_convert("Asia/Karachi").strftime(
         "%d %b %Y, %I:%M:%S %p PKT"
     )
-    if path == latest_run:
+    if path == latest_run and path.parent == CLOUD_DIR:
         label += " — Latest"
-    if path.parent == EVALUATED_DIR:
+    if path.parent == HISTORY_DIR:
+        label += " — Saved forecast"
+    elif path.parent == EVALUATED_DIR:
         label += " — Evaluated archive"
     elif path.parent == EXPERIMENT_DIR:
         label += " — Demo archive"
@@ -202,7 +202,7 @@ def forecast_label(path, latest_run):
 
 
 def load_experimental(run_dir):
-    if run_dir.parent == EVALUATED_DIR:
+    if run_dir.parent in (EVALUATED_DIR, HISTORY_DIR):
         publication = read_json(run_dir / "publication.json")
         if publication["run_id"] != run_dir.name:
             raise ValueError("Evaluated publication run ID differs.")
@@ -453,7 +453,7 @@ def load_saved_report(run_dir):
     publication_path = None
     if run_dir.parent == CLOUD_DIR:
         publication_path = CLOUD_DIR.parent / "publication.json"
-    elif run_dir.parent == EVALUATED_DIR:
+    elif run_dir.parent in (EVALUATED_DIR, HISTORY_DIR):
         publication_path = run_dir / "publication.json"
     publication = read_json(publication_path) if publication_path else None
     declared = publication.get("files", {}) if publication else {}
@@ -1496,7 +1496,7 @@ def main():
             index=0,
             format_func=lambda path: forecast_label(path, latest_run),
             help="Dates show when forecasts were generated in Pakistan time. "
-            "Choose older forecasts to view their saved accuracy comparisons.",
+            "Saved forecasts are available before scoring. Choose an evaluated archive for scores.",
         )
         archived = run_dir != latest_run or run_dir.parent != CLOUD_DIR
         log, frame = load_experimental(run_dir)
@@ -1508,7 +1508,7 @@ def main():
                        "Recent GFS accuracy remains unverified. R² is available under Historical test.")
             experimental_performance(run_dir)
             return
-        if "display_extra_estimates" in log and run_dir.parent == CLOUD_DIR:
+        if "display_extra_estimates" in log and run_dir.parent in (CLOUD_DIR, HISTORY_DIR):
             saved_window = load_saved_report(run_dir)
             if not saved_window:
                 raise ValueError("Future interval metadata is missing.")
@@ -1517,6 +1517,7 @@ def main():
                 frame, window, log["input_cutoff_utc"], log["generated_at_utc"]))
         if compact:
             source_name = ("Published forecast" if run_dir.parent == CLOUD_DIR else
+                           "Saved forecast" if run_dir.parent == HISTORY_DIR else
                            "Evaluated archive" if run_dir.parent == EVALUATED_DIR else "Bundled demo")
             if page == "Weather Overview":
                 karachi_overview(frame, log, archived, source_name)
@@ -1525,7 +1526,7 @@ def main():
             else:
                 alerts_header(frame, log, archived, source_name)
         else:
-            if "display_extra_estimates" in log and run_dir.parent == CLOUD_DIR:
+            if "display_extra_estimates" in log and run_dir.parent in (CLOUD_DIR, HISTORY_DIR):
                 st.info(window_label(window))
                 remaining = int(((frame.valid_time_utc - pd.Timedelta(hours=1))
                                  >= pd.Timestamp.now(tz="UTC")).sum())
@@ -1537,6 +1538,8 @@ def main():
                            "may have started before generation.")
             if run_dir.parent == CLOUD_DIR:
                 st.caption("Source: published cloud workflow output.")
+            elif run_dir.parent == HISTORY_DIR:
+                st.caption("Source: saved cloud forecast.")
             elif run_dir.parent == EVALUATED_DIR:
                 st.caption("Source: evaluated cloud forecast archive.")
             else:

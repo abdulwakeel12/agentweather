@@ -820,6 +820,8 @@ jobs:
           publication_dir="$RUNNER_TEMP/agentweather-dashboard-publication"
           git worktree add --detach "$publication_dir" origin/main
 
+          (cd "$publication_dir" && python scripts/retain_forecasts.py)
+          mkdir -p "$publication_dir/deployment/forecast_history"
           python publish_dashboard_results.py \
             --destination "$publication_dir/deployment/cloud_data"
 
@@ -827,7 +829,7 @@ jobs:
           git -C "$publication_dir" config user.email \
             "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git -C "$publication_dir" add -- deployment/cloud_data
+          git -C "$publication_dir" add -- deployment/cloud_data deployment/forecast_history
 
           if git -C "$publication_dir" diff --cached --quiet; then
             echo "No dashboard publication changes."

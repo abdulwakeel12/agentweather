@@ -1,0 +1,143 @@
+{
+  "agent_run_id": "20261214T232633500066_cbe9062b",
+  "mode": "experimental_mixed_source",
+  "report_editor": {
+    "call_id": "9afb78ce206d42ceb4c217211a8e31e7",
+    "agent": "forecast_report",
+    "run_id": "20261214T232633500066_cbe9062b",
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "prompt_version": 1,
+    "input_sha256": "70d8219d658f55895567c0949814d08fa2dd91bb397fa95b01e6e99497e52a0f",
+    "request_sent": true,
+    "method": "groq_sentence_ordering",
+    "fallback_reason": null,
+    "http_status": 200,
+    "order": [
+      0,
+      1,
+      3,
+      4,
+      2,
+      5,
+      6
+    ],
+    "usage": {
+      "prompt_tokens": 350,
+      "completion_tokens": 164,
+      "total_tokens": 514
+    },
+    "latency_ms": 432
+  },
+  "future_window": {
+    "method": "same_hour_7d_v1",
+    "start": "2026-12-15T01:00:00+00:00",
+    "end": "2026-12-16T00:00:00+00:00",
+    "tail": [
+      {
+        "temperature_c": 22.7,
+        "humidity_pct": 65.0,
+        "us_aqi": 92.42857142857143,
+        "wind_speed_ms": 2.9528571428571424,
+        "precipitation_mm": 0.0,
+        "uv_index": 0.0,
+        "rain_probability": 0.0,
+        "valid_time_utc": "2026-12-15T23:00:00+00:00",
+        "wind_direction_vector_valid": true,
+        "wind_direction_deg": 331.22781663925815
+      },
+      {
+        "temperature_c": 22.542857142857144,
+        "humidity_pct": 65.71428571428571,
+        "us_aqi": 92.57142857142857,
+        "wind_speed_ms": 2.9299999999999997,
+        "precipitation_mm": 0.0,
+        "uv_index": 0.0,
+        "rain_probability": 0.0,
+        "valid_time_utc": "2026-12-16T00:00:00+00:00",
+        "wind_direction_vector_valid": true,
+        "wind_direction_deg": 340.1302678470475
+      }
+    ],
+    "origin": "2026-12-14T22:00:00+00:00"
+  },
+  "alert_editor": {
+    "call_id": "13edc2437b5d4d72ba8b6606a9734614",
+    "agent": "alert_policy_explanation",
+    "run_id": "20261214T232633500066_cbe9062b",
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "prompt_version": 1,
+    "input_sha256": "473d6e938e962bdd2ace0ebf92a675a43dc08f21fde3f52c2c931a8502515956",
+    "request_sent": true,
+    "method": "groq_sentence_ordering",
+    "fallback_reason": null,
+    "http_status": 200,
+    "order": [
+      0,
+      1,
+      2
+    ],
+    "usage": {
+      "prompt_tokens": 250,
+      "completion_tokens": 172,
+      "total_tokens": 422
+    },
+    "latency_ms": 521
+  },
+  "hazards": {
+    "version": 1,
+    "checks": [
+      {
+        "Condition": "Elevated air pollution",
+        "Review / Elevated": "\u2265 101 / \u2265 151 AQI"
+      },
+      {
+        "Condition": "Heat",
+        "Review / Elevated": "\u2265 35 / \u2265 40 \u00b0C"
+      },
+      {
+        "Condition": "Cold",
+        "Review / Elevated": "\u2264 10 / \u2264 5 \u00b0C"
+      },
+      {
+        "Condition": "High humidity",
+        "Review / Elevated": "\u2265 85 / \u2265 95 %"
+      },
+      {
+        "Condition": "Heavy rain potential",
+        "Review / Elevated": "\u2265 5 / \u2265 15 mm/h"
+      },
+      {
+        "Condition": "High UV",
+        "Review / Elevated": "\u2265 6 / \u2265 8 UV index"
+      },
+      {
+        "Condition": "Strong wind potential",
+        "Review / Elevated": "\u2265 10 / \u2265 15 m/s"
+      }
+    ],
+    "windows": [
+      {
+        "metric": "us_aqi",
+        "label": "Elevated air pollution",
+        "unit": "AQI",
+        "start": "2026-12-15T01:00:00+00:00",
+        "end": "2026-12-15T22:00:00+00:00",
+        "hours": 22,
+        "peak": 112.08260224530953,
+        "severity": "Review",
+        "messages": {
+          "General public": "Check local air quality before strenuous outdoor activity.",
+          "Sensitive groups": "Review exposure plans against local air quality guidance.",
+          "Outdoor workers": "Check the worksite air quality plan before heavy outdoor tasks."
+        }
+      }
+    ]
+  },
+  "notifications_sent": false,
+  "limitations": [
+    "LLM orders approved sentences only; it does not write free-form prose.",
+    "No alert thresholds or deployment decisions are delegated to the LLM."
+  ]
+}

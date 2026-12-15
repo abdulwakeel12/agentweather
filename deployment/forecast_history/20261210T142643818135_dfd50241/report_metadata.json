@@ -1,0 +1,61 @@
+{
+  "agent_run_id": "20261210T142643818135_dfd50241",
+  "mode": "experimental_mixed_source",
+  "report_editor": {
+    "call_id": "e735f41190ce4313a8fa90a45a65c3d7",
+    "agent": "forecast_report",
+    "run_id": "20261210T142643818135_dfd50241",
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "prompt_version": 1,
+    "input_sha256": "44e0f8adb4ab771f80dcb3d1f08747643a116767edb05a9d09766842000bb944",
+    "request_sent": true,
+    "method": "groq_sentence_ordering",
+    "fallback_reason": null,
+    "http_status": 200,
+    "order": [
+      0,
+      1,
+      3,
+      4,
+      2,
+      5,
+      6
+    ],
+    "usage": {
+      "prompt_tokens": 350,
+      "completion_tokens": 194,
+      "total_tokens": 544
+    },
+    "latency_ms": 468
+  },
+  "alert_editor": {
+    "call_id": "534c0e8bd5844653b777f1b8d8bbe9fd",
+    "agent": "alert_policy_explanation",
+    "run_id": "20261210T142643818135_dfd50241",
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "prompt_version": 1,
+    "input_sha256": "374ddb43031881819eea46eff00d90f74aee3151fe423ed3de2a7f3e898b154a",
+    "request_sent": true,
+    "method": "groq_sentence_ordering",
+    "fallback_reason": null,
+    "http_status": 200,
+    "order": [
+      0,
+      1,
+      2
+    ],
+    "usage": {
+      "prompt_tokens": 248,
+      "completion_tokens": 175,
+      "total_tokens": 423
+    },
+    "latency_ms": 427
+  },
+  "notifications_sent": false,
+  "limitations": [
+    "LLM orders approved sentences only; it does not write free-form prose.",
+    "No alert thresholds or deployment decisions are delegated to the LLM."
+  ]
+}
