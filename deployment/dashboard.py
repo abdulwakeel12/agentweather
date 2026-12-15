@@ -371,33 +371,6 @@ def historical_overview(frame, log):
     hourly_overview(frame, 0, f"karachi_demo_{start.tz_convert('Asia/Karachi'):%Y%m%d}_PKT.csv", demo=True)
 
 
-def historical_alerts(alerts):
-    st.subheader("Historical alert summary")
-    st.caption("Saved historical flags, not current warnings.")
-
-    names = {"us_aqi": "Air quality", "uv_index": "UV exposure"}
-    for alert in alerts["alerts"]:
-        with st.container(border=True):
-            st.markdown(
-                f"**{names.get(alert['metric'], alert['metric'])}: "
-                f"{alert['category_at_peak']}**"
-            )
-            st.write(
-                f"{format_time(alert['first_target_time_utc'])} to "
-                f"{format_time(alert['last_target_time_utc'])}"
-            )
-            st.caption(
-                f"{alert['flagged_hours']} flagged hours. "
-                f"Peak: {alert['peak_predicted_value']:.2f}. "
-                "Category applies to the window peak."
-            )
-
-    if not alerts["alerts"]:
-        st.write("No saved AQI or UV alert windows.")
-
-    st.caption("Rain alerts are disabled. No notifications were sent.")
-
-
 def historical_report(alerts, report, frame):
     from weather_summary import coverage
 
@@ -1027,20 +1000,84 @@ def editor_activity(metadata):
     return rows
 
 
-def agent_activity(log, frame, historical):
-    st.header("Agent Activity")
-    st.caption("Selected forecast • " + str(log.get("run_id") or log.get("agent_run_id", "Historical demo")))
-    st.subheader("Forecast")
-    st.write(f"Saved {len(frame)} hourly predictions. Workflow status: {log['status']}.")
-    if historical is not None:
-        alerts, monitoring = historical
-        historical_alerts(alerts)
-        st.subheader("Input monitoring")
-        st.write(str(monitoring["status"]).replace("_", " ").capitalize())
-        st.write("Flagged metrics:", ", ".join(monitoring.get("flagged_metrics", [])) or "None recorded")
-        st.subheader("Failed calls")
-        st.info("Call details are unavailable for the historical demo.")
-        return
+def historical_activity(log, frame, alerts, monitoring):
+    events = log.get("events") or []
+    windows = alerts["alerts"]
+    flags = monitoring.get("flagged_metrics")
+    st.title("Karachi · Historical agent activity")
+    st.caption(f"Replay started {format_time(log['started_at_utc'])} · "
+               f"Workflow {log['status']} · All times in Karachi")
+    st.write(f"**Forecast period** · {format_time(log['origin_utc'])} → "
+             f"{format_time(frame['valid_time_utc'].iloc[-1])}")
+    cards = st.columns(4)
+    cards[0].metric("Logged events", len(events) if events else "—")
+    cards[1].metric("Hourly predictions", len(frame))
+    cards[2].metric("Alert windows", len(windows))
+    cards[3].metric("Flagged inputs", len(flags) if flags is not None else "—")
+    st.caption("Alert windows describe historical predictions. Input flags compare the data "
+               "used for the replay with the training data.")
+    st.subheader("Workflow timeline")
+    if events:
+        rows = []
+        for event in events:
+            stamp = pd.Timestamp(event["timestamp_utc"]).tz_convert("Asia/Karachi")
+            rows.append({"Time (PKT)": stamp.strftime("%d %b %H:%M:%S"),
+                         "Step": event["node"].replace("_", " ").capitalize(),
+                         "Status": event["status"].capitalize(), "Result": event["message"]})
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    else:
+        st.info("No event timeline was saved for this replay.")
+    st.subheader("Historical forecast flags")
+    st.caption("The replay checked US AQI and UV. Times mark hour endings. These flags are historical.")
+    for item in windows:
+        name = {"us_aqi": "US AQI", "uv_index": "UV index"}.get(item["metric"], item["metric"])
+        n = item["flagged_hours"]
+        with st.container(border=True):
+            st.write(f"**{name} · {item['category_at_peak']}** · {n} flagged "
+                     + ("hour" if n == 1 else "hours"))
+            st.write(f"Peak {item['peak_predicted_value']:.2f} at {format_time(item['peak_target_time_utc'])}")
+            st.caption(f"{format_time(item['first_target_time_utc'])} → "
+                       f"{format_time(item['last_target_time_utc'])}")
+    if not windows:
+        st.write("No saved alert windows.")
+    if alerts.get("notifications_sent") is False:
+        st.caption("No notifications were sent.")
+    st.subheader("Input monitoring")
+    if flags:
+        st.warning("Inputs flagged for review · " + ", ".join(flags))
+    elif monitoring.get("quality_passed") and monitoring.get("status") == "no_screening_flags":
+        st.success("Input quality checks passed. No distribution thresholds were crossed.")
+    else:
+        st.write(str(monitoring.get("status", "Unavailable")).replace("_", " ").capitalize())
+    if monitoring.get("performance_drift_assessed") is False:
+        st.caption("This replay did not check for changes in forecast accuracy.")
+    if monitoring.get("retraining_triggered") is False:
+        st.caption("No retraining was triggered.")
+    if monitoring.get("metric_results"):
+        with st.expander("Input checks by metric"):
+            rules = monitoring.get("screening_rules", {})
+            st.caption(f"Compared {monitoring['window_hours']} input hours with "
+                       f"{monitoring['reference_rows']:,} training hours. Wind direction was excluded.")
+            if "absolute_standardized_mean_shift_gte" in rules and "outside_training_range_fraction_gte" in rules:
+                st.write(f"Review threshold · Mean shift of at least "
+                         f"{rules['absolute_standardized_mean_shift_gte']:g} training standard deviation "
+                         f"or at least {rules['outside_training_range_fraction_gte']:.0%} "
+                         "of values outside the training range.")
+            st.dataframe(pd.DataFrame([{
+                "Input": r["metric"].replace("_", " "),
+                "Absolute mean shift (SD)": r["absolute_standardized_mean_shift"],
+                "Outside range (%)": 100 * r["outside_training_range_fraction"],
+                "Flagged": r["screening_flag"],
+            } for r in monitoring["metric_results"]]), hide_index=True, width="stretch")
+    st.subheader("Report and LLM calls")
+    if log.get("report_method") == "deterministic_template":
+        st.write("The replay used a saved template to write the report. No LLM was used for this step.")
+    st.caption("Per-call failures and latency are unavailable for this historical run.")
+    with st.expander("Run details"):
+        st.write("Run ID", log["run_id"])
+        st.write("Input cutoff", format_time(log["origin_utc"]))
+        if log.get("finished_at_utc"):
+            st.write("Replay finished", format_time(log["finished_at_utc"]))
 
 
 def run_activity(log, frame, run_dir, archived, source_name):
@@ -1363,7 +1400,7 @@ def main():
     )
 
     compact = page in ("Weather Overview", "Alerts and Report", "Agent Activity", "Model Performance") and mode == "Experimental recent inputs"
-    demo_compact = mode == "Historical demo" and page in ("Weather Overview", "Alerts and Report")
+    demo_compact = mode == "Historical demo" and page in ("Weather Overview", "Alerts and Report", "Agent Activity")
     if not demo_compact and not compact and page not in ("SHAP Explanations", "Historical Analysis"):
         st.title("AgentWeather")
         st.caption("Weather and air-quality insights for Karachi")
@@ -1388,7 +1425,7 @@ def main():
             if not demo_compact:
                 show_period(frame, log["origin_utc"], log["started_at_utc"], False)
             if page == "Agent Activity":
-                agent_activity(log, frame, historical=(alerts, monitoring))
+                historical_activity(log, frame, alerts, monitoring)
                 return
             if page == "Weather Overview":
                 historical_overview(frame, log)
