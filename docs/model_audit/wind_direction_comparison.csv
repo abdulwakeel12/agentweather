@@ -1,0 +1,3 @@
+model,mean_angular_mae_deg,mean_angular_rmse_deg
+ridge,10.26437525810754,17.139830518028976
+previous_day,11.951591435185186,20.856289153762862
