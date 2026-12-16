@@ -1007,6 +1007,8 @@ def editor_activity(metadata):
             status = "Failed"
         elif reason == "missing_api_key":
             status = "Configuration error"
+        elif reason == "hourly_refresh":
+            status = "Hourly refresh"
         elif reason == "disabled":
             status = "Skipped"
         else:

@@ -186,6 +186,16 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=No
             f"Explanation: {method['method']}."
         )
 
+    def dispatch_report():
+        from src.agentweather.agents.report_schedule import schedule
+
+        decision = schedule(folder, context["previous"], context["hazards"],
+                            datetime.now(UTC).isoformat())
+        context["bulletin"] = decision
+        report()
+        reasons = ", ".join(decision["reasons"])
+        return "Issued bulletin for " + reasons if reasons else "Hourly refresh only."
+
     def report():
         from src.agentweather.agents.hazard_rules import window_summary
 
@@ -268,12 +278,18 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=No
             if text.startswith("Individual-hour rain probabilities:")
         )
 
-        arranged, report_editor = arrange_sentences(
-            lines[first_fact:last_fact + 1],
-            role="forecast_report",
-            run_id=run_id,
-            log_path=run_dir / "llm_calls.jsonl",
-        )
+        bulletin = context.get("bulletin")
+        if bulletin is not None and not bulletin["reasons"]:
+            arranged = lines[first_fact:last_fact + 1]
+            report_editor = dict(run_id=run_id, method="deterministic_template",
+                                 request_sent=False, fallback_reason="hourly_refresh")
+        else:
+            arranged, report_editor = arrange_sentences(
+                lines[first_fact:last_fact + 1],
+                role="forecast_report",
+                run_id=run_id,
+                log_path=run_dir / "llm_calls.jsonl",
+            )
 
         lines[first_fact:last_fact + 1] = arranged
 
@@ -303,6 +319,7 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=No
                 "agent_run_id": run_id,
                 "mode": "experimental_mixed_source",
                 "report_editor": report_editor,
+                "bulletin": bulletin,
                 **({"future_window": context["window"]} if "window" in context else {}),
                 "alert_editor": context["alert_editor"],
                 "hazards": context["hazards"],
@@ -382,7 +399,7 @@ def run_agents(history, origin, forecast_fn, run_dir, run_id, publication_dir=No
             ("monitor_inputs", monitor),
             ("forecast", forecast),
             ("alert_policy", alert_policy),
-            ("report", report),
+            ("report", dispatch_report),
         ]
 
         for name, action in steps:
