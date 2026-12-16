@@ -8,6 +8,8 @@ The system produces hourly predictions for the next 24 forecast horizons.
 
 ## Dashboard
 
+[Technical report](docs/technical_report.md) · [Cloud verification steps](docs/cloud_checks.md)
+
 [Open the Karachi forecast](https://abdulwakeel12-agentweather-deploymentdashboard-vkwvrm.streamlit.app/) · [System guide](docs/system_guide.md) · [Script inventory](docs/script_inventory.md) · [Contributor setup](CONTRIBUTING.md)
 
 Choose **Experimental recent inputs** to inspect the published forecast. Refresh reloads saved results. GitHub Actions generates forecasts separately.
@@ -379,11 +381,12 @@ The published dashboard and agent report use 24 complete hourly intervals starti
 at the first whole hour at or after generation. Timestamps mark interval ends.
 For example, a 15:00 UTC cutoff and 16:27 issue give 22 original predictions
 ending at 18:00 through 15:00 the next day, plus two experimental estimates
-ending at 16:00 and 17:00. The latter use the mean of seven prior same-hour
-samples, circular mean for non-calm wind bearings, and the fraction of hours
-with at least 0.1 mm rain. They contribute to display summaries only and are
-excluded from hazard screening, the ledger and model scores. See the saved
-report metadata for these additional values. The model CSV, baselines,
-revision comparisons and evaluation retain the original +1 through +24 hours.
+ending at 16:00 and 17:00. Direct Ridge and logistic regression models supply
+these extra hours when fitting succeeds. The report and hazard checks then
+cover all 24 future intervals. If fitting falls back to the seven-day
+same-hour estimates, the report labels them and excludes them from screening.
+The model CSV, forecast ledger, revision comparisons and original score tables
+retain leads +1 through +24 from the input cutoff. The extra forecasts live
+in report metadata and are evaluated separately when references are available.
 Generation stops if the input cutoff is over three hours old or if the report
 window becomes stale during generation.

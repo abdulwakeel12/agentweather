@@ -67,6 +67,57 @@ jobs:
           path: drift-decision.json
           if-no-files-found: error
 
+  sync_drift:
+    needs: save
+    if: >-
+      needs.save.result == 'success' &&
+      vars.ENABLE_DRIFT_LOG_SYNC == 'true' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: agentweather-drift-log-writer
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: drift-events-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}-${{ github.run_attempt }}
+          path: drift-batch
+      - name: Validate one source batch offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          batches=(drift-batch/*.jsonl)
+          [[ ${#batches[@]} == 1 ]]
+          python manual_drift_sync.py "${batches[0]}"
+      - name: Install storage dependencies
+        run: |
+          python -m pip install "hopsworks[python]==5.2.3" "pandas>=2.2,<3" "numpy>=1.26,<3" python-dotenv
+          python -m pip check
+      - name: Store and verify drift events
+        shell: bash
+        env:
+          HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+          HOPSWORKS_HOST: ${{ vars.HOPSWORKS_HOST }}
+          HOPSWORKS_PROJECT: ${{ vars.HOPSWORKS_PROJECT }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          batches=(drift-batch/*.jsonl)
+          [[ ${#batches[@]} == 1 ]]
+          key=$(basename "${batches[0]}" .jsonl)
+          [[ "$key" =~ ^[0-9a-f]{64}$ ]]
+          python manual_drift_sync.py "${batches[0]}" --confirm "$key"
+
   candidate:
     needs: save
     if: needs.save.outputs.train == 'true' && vars.DRIFT_TRAINING_MODE == 'enabled' && github.run_attempt == 1
