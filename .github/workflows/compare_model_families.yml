@@ -1,0 +1,74 @@
+name: Compare forecast models offline
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Daily Ridge Candidate Training", "Save Drift Events"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.ENABLE_FAMILY_COMPARISON == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       (github.event.workflow_run.path == '.github/workflows/daily_candidate_training.yml' ||
+        github.event.workflow_run.path == '.github/workflows/save_drift_events.yml'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      TF_NUM_INTEROP_THREADS: '1'
+      TF_NUM_INTRAOP_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Select reference CSV
+        id: input
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            cp docs/offline_review/history.csv "$RUNNER_TEMP/input.csv"
+          else
+            artifact="daily-ridge-$RUN_ID-$ATTEMPT"
+            names=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[].name')
+            if ! grep -Fxq "$artifact" <<< "$names"; then
+              echo "No new candidate artifact. Comparison skipped." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            gh run download "$RUN_ID" -n "$artifact" -D "$RUNNER_TEMP/batch"
+            python - <<'PY'
+          import json, os, pathlib, shutil
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          files = list((root/'batch').glob('**/references/history.csv'))
+          if len(files) != 1 or json.loads((files[0].parents[1]/'run_status.json').read_text())['status'] != 'candidate_saved':
+              raise SystemExit('Expected one successful chronological training batch')
+          shutil.copyfile(files[0],root/'input.csv')
+          PY
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - if: steps.input.outputs.ready == 'true'
+        run: |
+          python -m pip install -r docs/offline_review/requirements.txt
+          python compare_families.py "$RUNNER_TEMP/input.csv" "$RUNNER_TEMP/results"
+      - uses: actions/upload-artifact@v4
+        if: steps.input.outputs.ready == 'true'
+        with:
+          name: comparison-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/results/scores.csv
+            ${{ runner.temp }}/results/summary.csv
+            ${{ runner.temp }}/results/run.json
+          if-no-files-found: error
