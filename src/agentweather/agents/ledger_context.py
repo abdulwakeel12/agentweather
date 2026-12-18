@@ -21,7 +21,10 @@ def previous_ledger(folder, origin):
         if not re.fullmatch(r"\d{8}T\d{12}_[a-f0-9]{8}", rid):
             raise ValueError("run ID")
         run = folder / "experimental_forecasts" / rid
-        for name in ("forecast.csv", "baseline_predictions.csv", "execution_log.json"):
+        names = ["forecast.csv", "baseline_predictions.csv", "execution_log.json"]
+        if "display_interval_endpoints_utc" in json.loads((run / "execution_log.json").read_bytes()):
+            names.append("report_metadata.json")
+        for name in names:
             if hashlib.sha256((run/name).read_bytes()).hexdigest() != meta["files"][name]:
                 raise ValueError("checksum")
         ledger = build_ledger(run)
@@ -40,7 +43,7 @@ def previous_ledger(folder, origin):
                 source = "hopsworks"
             except (OSError, ValueError, KeyError, TypeError, OverflowError, AttributeError) as exc:
                 print("Ledger fallback to verified publication:", type(exc).__name__)
-        rows = ledger.loc[ledger.method == "selected_models"]
+        rows = ledger.loc[ledger.method.isin(["selected_models", "display_extension"])]
         return {"status": "verified", "source": source, "run_id": rid, "origin": cutoff.isoformat(),
                 "rows": rows[["target_utc", "metric", "forecast_value"]].to_dict("records")}
     except (ValueError, OSError, KeyError, TypeError, IndexError, AttributeError, OverflowError):

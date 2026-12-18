@@ -72,6 +72,7 @@ def build_ledger(run):
     if not re.fullmatch(r'[a-f0-9]{64}', plan_hash):
         raise ValueError('Invalid model plan checksum.')
     records = []
+    extra = 0
     for filename, count, generated_column in (
         ('forecast.csv', 24, 'generated_at_utc'),
         ('baseline_predictions.csv', 48, 'forecast_generated_at_utc'),
@@ -87,10 +88,34 @@ def build_ledger(run):
             if set(methods) != {'persistence', 'previous_day'}:
                 raise ValueError('Unexpected baselines.')
             frame['method'] = frame['baseline']
+        batches = []
         for method, part in frame.groupby('method'):
             horizons = pd.to_numeric(part['horizon_hours'], errors='raise')
             if sorted(horizons.tolist()) != list(range(1, 25)):
                 raise ValueError('Duplicate, missing or invalid forecast horizons.')
+            batches.append((method, part, raw))
+        if count == 24 and 'display_interval_endpoints_utc' in log:
+            from deployment.forecast_window import restore_window, EXTENDED
+            report = (run / 'report_metadata.json').read_bytes()
+            meta = json.loads(report)
+            window = meta['future_window']
+            if (meta['agent_run_id'] != run_id or window['method'] != log['display_extension_method']
+                    or [window['start'],window['end']] != log['display_interval_endpoints_utc']):
+                raise ValueError('Display metadata does not match this forecast.')
+            display = restore_window(frame.sort_values('horizon_hours'), window, origin, generated)
+            tail = display.loc[display.source.ne('Selected models')].copy()
+            extra = len(tail)
+            direct = window['method'] == EXTENDED
+            if (log['display_extended_hours'] != (extra if direct else 0)
+                    or log['display_extra_estimates'] != (0 if direct else extra)):
+                raise ValueError('Unexpected display extension counts.')
+            if extra:
+                tail['horizon_hours'] = range(25, 25+extra)
+                tail['prediction_time_utc'] = origin
+                tail[generated_column] = generated
+                tail['forecast_mode'] = log['mode']
+                batches.append(('display_extension', tail, report))
+        for method, part, source_bytes in batches:
             for row in part.to_dict('records'):
                 h = int(row['horizon_hours'])
                 target = utc(row['valid_time_utc'])
@@ -103,7 +128,7 @@ def build_ledger(run):
                     value = float(row[metric])
                     status = 'available'
                     if math.isnan(value) and metric == 'wind_direction_deg':
-                        if method == 'selected_models':
+                        if method in ('selected_models', 'display_extension'):
                             flag = str(row.get('wind_direction_vector_valid', '')).lower()
                             if flag != 'false':
                                 raise ValueError('Missing direction without an invalid-vector flag.')
@@ -128,6 +153,9 @@ def build_ledger(run):
                         model = choice['model']
                         identity = {'selected_model': choice, 'provenance': provenance,
                                     'evaluation_plan_sha256': plan_hash}
+                    elif method == 'display_extension':
+                        model = window['method']
+                        identity = {'display_method': model, 'lead': h}
                     else:
                         model = method
                         identity = {'baseline': method}
@@ -138,7 +166,7 @@ def build_ledger(run):
                         'origin_utc': origin.isoformat(), 'target_utc': target.isoformat(),
                         'generated_utc': generated.isoformat(), 'forecast_mode': log['mode'],
                         'model_name': model, 'model_identity_json': canonical(identity),
-                        'source_file_sha256': digest(raw), 'execution_log_sha256': digest(raw_log),
+                        'source_file_sha256': digest(source_bytes), 'execution_log_sha256': digest(raw_log),
                         'horizon_hours': h, 'forecast_value': value,
                         'prospective_interval': target - timedelta(hours=1) >= generated,
                     }
@@ -149,8 +177,8 @@ def build_ledger(run):
     frame['horizon_hours'] = frame['horizon_hours'].astype('int64')
     frame['forecast_value'] = frame['forecast_value'].astype('float64')
     frame['prospective_interval'] = frame['prospective_interval'].astype(bool)
-    if len(frame) != 576 or frame['record_id'].duplicated().any():
-        raise ValueError('Expected 576 unique ledger records.')
+    if len(frame) != 576 + extra * len(METRICS) or frame['record_id'].duplicated().any():
+        raise ValueError('Unexpected ledger count or duplicate ID.')
     return frame
 
 
@@ -241,7 +269,7 @@ def main():
             raise ValueError('Expected exactly one forecast execution log in artifact.')
         run = paths[0].parent
     frame = build_ledger(run)
-    print('PASS: 192 model predictions + 384 baseline predictions; all eight outputs.')
+    print(f'PASS: 192 original predictions + 384 baseline predictions + {len(frame)-576} display values.')
     print('Unavailable wind directions:', int(frame['forecast_value'].isna().sum()))
     print('Run:', frame['run_id'].iloc[0])
     if not (args.upload or args.verify_remote):
