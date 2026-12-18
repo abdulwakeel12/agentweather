@@ -278,12 +278,22 @@ def run_pipeline():
         check_training_history(history, forecaster, transition)
         print("SARIMAX training-history check: PASS", flush=True)
 
+        import ridge_registry as registry
+        overrides = registry.active() if model_provenance['source'] == 'hopsworks_registry' else {}
+        if overrides:
+            model_provenance['ridge_overlay'] = registry.pointer()
+            model_provenance['ridge_metrics'] = sorted(overrides)
+            log['base_selected_models'] = forecaster.plan['selected_models']
+        actual_models = dict(forecaster.plan['selected_models'])
+        for metric in overrides:
+            actual_models[metric] = dict(model='ridge', registry=registry.NAME, **registry.pointer())
+
         result, monitoring, agent_events = run_agents(
             history=history,
             origin=origin,
             future_window=True, extend=True,
-            forecast_fn=lambda: forecaster.forecast(
-                origin, features, history
+            forecast_fn=lambda: registry.overlay(
+                forecaster.forecast(origin, features, history), features, overrides
             ),
             run_dir=run_dir,
             run_id=run_id,
@@ -348,7 +358,7 @@ def run_pipeline():
                 "evaluation_plan_sha256": file_hash(
                     model_root / "evaluation_plan.json"
                 ),
-                "selected_models": forecaster.plan["selected_models"],
+                "selected_models": actual_models,
                 "accuracy_with_recent_inputs_established": False,
             }
         )

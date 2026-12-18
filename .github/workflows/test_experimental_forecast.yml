@@ -456,7 +456,7 @@ jobs:
               )
           )
 
-          if log.get("selected_models") != plan["selected_models"]:
+          if log.get("base_selected_models", log.get("selected_models")) != plan["selected_models"]:
               raise ValueError(
                   "Previous run used different selected models."
               )
@@ -784,6 +784,7 @@ jobs:
           "$RUNNER_TEMP/registry-venv/bin/python" -m pip install \
             "hopsworks==5.2.3" python-dotenv --timeout 300 --retries 5
           "$RUNNER_TEMP/registry-venv/bin/python" verify_forecast_bundle.py
+          "$RUNNER_TEMP/registry-venv/bin/python" ridge_registry.py restore
           cp data/registry_cache/selected_bundle_v1_57cd718d97001c64/registry_verification.json \
             cloud-test/registry_bundle_verification.json
 

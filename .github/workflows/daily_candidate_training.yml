@@ -21,7 +21,7 @@ on:
     - cron: '37 3 * * *'
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 concurrency:
@@ -86,7 +86,10 @@ jobs:
           python -m pip check
           python -m unittest tests.test_rolling_ridge tests.test_daily_selection
           python verify_forecast_bundle.py
+          python ridge_registry.py restore
+          python -m unittest tests.test_ridge_registry
       - name: Prepare references and train candidate
+        id: training
         shell: bash
         run: |
           if [[ -n "$RECOVERY_RUN_ID" ]]; then
@@ -96,6 +99,29 @@ jobs:
           else
             python run_daily_retraining.py
           fi
+      - name: Verify new Ridge version and activate on main
+        if: >-
+          steps.training.outputs.ridge_run != '' &&
+          github.ref == 'refs/heads/main' && env.RECOVERY_RUN_ID == '' &&
+          vars.ENABLE_ROLLING_SELECTION == 'true' && vars.ENABLE_RIDGE_PROMOTION == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RIDGE_RUN: ${{ steps.training.outputs.ridge_run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python ridge_registry.py promote "$RIDGE_RUN"
+          file=config/active_ridge.json
+          [[ -f "$file" ]] || exit 0
+          args=()
+          if old=$(git rev-parse --verify "HEAD:$file" 2>/dev/null); then
+            git diff --quiet HEAD -- "$file" && exit 0
+            args=(-f "sha=$old")
+          fi
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/$file" \
+            -f branch=main -f message="Activate verified Ridge overlay" \
+            -f "content=$(base64 -w0 "$file")" "${args[@]}" --silent
+          echo "Activated verified Ridge overlay on main" >> "$GITHUB_STEP_SUMMARY"
       - name: Save candidate, data provenance and logs
         if: always()
         uses: actions/upload-artifact@v4

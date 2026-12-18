@@ -53,9 +53,13 @@ def evaluate(status_file):
     receipt.write_text(json.dumps(result, indent=2))
     if os.getenv('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as stream:
-            stream.write("\nRidge winners versus bundle v1 (evaluation only): " +
+            stream.write("\nRidge winners versus current models (before activation): " +
                          (', '.join(result['winners']) or 'none') + "\n")
 
 
 if __name__ == '__main__':
-    evaluate(Path(sys.argv[1]))
+    status_path = Path(sys.argv[1])
+    evaluate(status_path)
+    if os.getenv('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+            out.write(f"ridge_run={status_path.resolve().parent}\n")

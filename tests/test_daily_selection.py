@@ -7,7 +7,10 @@ from unittest.mock import patch
 import joblib
 import pandas as pd
 import sklearn
-from sklearn.dummy import DummyRegressor
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+import ridge_registry as registry
 
 import rolling_ridge as r
 import daily_selection as daily
@@ -49,7 +52,7 @@ class DailyTests(unittest.TestCase):
         history['air_source'] = 'open_meteo_cams_global'
         x = r.make_features(history).iloc[:1]
         y = pd.DataFrame(13., index=x.index, columns=r.TARGET_COLUMNS)
-        dummy = DummyRegressor().fit(x,y)
+        dummy = Pipeline([('scaler',StandardScaler()),('ridge',Ridge())]).fit(x,y)
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)
             (p/'references').mkdir()
@@ -64,8 +67,17 @@ class DailyTests(unittest.TestCase):
                              bounds=dict.fromkeys(r.METRICS,(0,100))), binary)
             status = p/'status.json'
             status.write_text(json.dumps(dict(status='candidate_saved',candidate=tmp,selection_start='2026-12-03',selection_end_inclusive='2026-12-10',outcome_end_exclusive='2026-12-03',candidate_sha256=r.digest(binary))))
-            with patch.dict(daily.os.environ, {'GITHUB_STEP_SUMMARY':''}), patch.object(daily,'command'), patch.object(daily,'BUNDLE',p):
+            with patch('ridge_registry.pointer', return_value=None), patch.dict(daily.os.environ, {'GITHUB_STEP_SUMMARY':''}), patch.object(daily,'command'), patch.object(daily,'BUNDLE',p):
                 daily.evaluate(status)
+                with patch.object(registry,'registry'), patch.object(registry,'publish') as save:
+                    save.return_value = {'version':2}
+                    registry.promote(p)
+                    winners = save.call_args.args[2]
+                    self.assertEqual(list(winners), ['us_aqi'])
+                # Identical future candidates must not displace the promoted model.
+                with patch.object(registry,'active',return_value=winners), patch.object(registry,'pointer',return_value={'version':2}):
+                    r.run(status,p,p/'selection_history.csv',p/'repeat',eligible_only=True)
+                self.assertEqual(json.loads((p/'repeat/selection.json').read_text())['winners'],[])
             self.assertFalse(json.loads((p/'selection_status.json').read_text())['deployed'])
             self.assertEqual(len(pd.read_csv(p/'selection/scores.csv')),144)
             plan = p/'selection/selection.json'

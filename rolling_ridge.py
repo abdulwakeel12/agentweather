@@ -102,6 +102,9 @@ def run(status_file, root, history_file, output, *, eligible_only=False):
         span = pd.date_range(train.index.min(), origins[-1], freq='h')
         if len(span.difference(history.index)):
             raise ValueError('Include uninterrupted history from original SARIMAX training through holdout')
+    import ridge_registry as registry
+    incumbent_ref = registry.pointer() if eligible_only else None
+    overrides = registry.active() if incumbent_ref else {}
     proposed = ridge_predictions(model, x)
     actual = pd.DataFrame(index=origins, columns=TARGET_COLUMNS, dtype=float)
     baseline, current = actual.copy(), actual.copy()
@@ -116,11 +119,12 @@ def run(status_file, root, history_file, output, *, eligible_only=False):
         result = incumbent.forecast(origin, x.loc[[origin]], history.loc[:origin], **options)
         if result.horizon_hours.tolist() != list(range(1, 25)):
             raise ValueError('Unexpected horizons')
+        registry.overlay(result, x.loc[[origin]], overrides)
         for metric in metrics:
             current.loc[origin, [f'{metric}_t_plus_{h}h' for h in range(1,25)]] = result[metric].to_numpy()
     scores = score_predictions(actual, proposed, current, baseline, metrics=metrics)
     decisions = choose(scores)
-    plan = dict(root=str(root.resolve()), files=files, candidate=str(candidate),
+    plan = dict(incumbent=incumbent_ref, root=str(root.resolve()), files=files, candidate=str(candidate),
                 sha256=status['candidate_sha256'], history_sha256=digest(history_file),
                 start=str(origins[0]), end=str(origins[-1]), decisions=decisions,
                 winners=[d['metric'] for d in decisions if d['eligible_for_review']])
