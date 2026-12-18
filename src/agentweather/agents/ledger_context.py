@@ -1,12 +1,13 @@
 """Read-only handoff from the previous published forecast ledger."""
 import hashlib
+import os
 import json
 import re
 from pathlib import Path
 
 import pandas as pd
 
-from src.agentweather.storage.forecast_ledger import build_ledger
+from src.agentweather.storage.forecast_ledger import build_ledger, verify_rows
 
 
 def previous_ledger(folder, origin):
@@ -29,8 +30,18 @@ def previous_ledger(folder, origin):
             return {"status": "not_earlier"}
         if origin - cutoff >= pd.Timedelta(hours=24):
             return {"status": "no_overlap"}
+        source = "local"
+        if os.getenv("AW_LEDGER_CACHE"):
+            source = "local_fallback"
+            try:
+                remote = pd.read_csv(os.environ["AW_LEDGER_CACHE"], float_precision="round_trip")
+                verify_rows(remote, ledger)
+                ledger = remote
+                source = "hopsworks"
+            except (OSError, ValueError, KeyError, TypeError, OverflowError, AttributeError) as exc:
+                print("Ledger fallback to verified publication:", type(exc).__name__)
         rows = ledger.loc[ledger.method == "selected_models"]
-        return {"status": "verified", "run_id": rid, "origin": cutoff.isoformat(),
+        return {"status": "verified", "source": source, "run_id": rid, "origin": cutoff.isoformat(),
                 "rows": rows[["target_utc", "metric", "forecast_value"]].to_dict("records")}
     except (ValueError, OSError, KeyError, TypeError, IndexError, AttributeError, OverflowError):
         return {"status": "invalid_publication"}

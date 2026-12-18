@@ -788,6 +788,19 @@ jobs:
           cp data/registry_cache/selected_bundle_v1_57cd718d97001c64/registry_verification.json \
             cloud-test/registry_bundle_verification.json
 
+      - name: Read previous published ledger from Hopsworks
+        if: vars.ENABLE_LEDGER_READ == 'true' && (inputs.model_source || 'hopsworks_registry') == 'hopsworks_registry'
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          HOPSWORKS_HOST: eu-west.cloud.hopsworks.ai
+          HOPSWORKS_PROJECT: agentweather_wakeel12
+          HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+        run: |
+          py="$RUNNER_TEMP/registry-venv/bin/python"
+          "$py" -m pip install "hopsworks[python]==5.2.3" "pandas>=2.2,<3" "numpy>=1.26,<3"
+          "$py" restore_ledger.py "$RUNNER_TEMP/previous-ledger.csv"
+
       - name: Test Groq fallback and logging
         run: python -m unittest -v tests.test_groq_agents tests.test_hazard_rules tests.test_impute_inputs tests.test_wind_display tests.test_forecast_ledger tests.test_ledger_context tests.test_forecast_window
 
@@ -800,6 +813,9 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          if [[ -f "$RUNNER_TEMP/previous-ledger.csv" ]]; then
+            export AW_LEDGER_CACHE="$RUNNER_TEMP/previous-ledger.csv"
+          fi
           python run_experimental_pipeline.py 2>&1 \
             | tee cloud-test/pipeline.log
 
