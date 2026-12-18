@@ -120,6 +120,10 @@ jobs:
 
   candidate:
     needs: save
+    # Match the reusable workflow. Activation still requires both opt-in switches.
+    permissions:
+      contents: write
+      actions: read
     if: needs.save.outputs.train == 'true' && vars.DRIFT_TRAINING_MODE == 'enabled' && github.run_attempt == 1
     uses: ./.github/workflows/daily_candidate_training.yml
     secrets:
