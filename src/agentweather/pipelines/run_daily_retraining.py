@@ -86,6 +86,13 @@ def run(args):
                      outcome_end_exclusive=manifest['outcome_end_exclusive'])
     else:
         dates = window(datetime.now(UTC).date())
+    if args.select and saved_snapshot is not None:
+        raise ValueError('Recovery verifies the original snapshot only. Use a fresh run for selection.')
+    if args.select:
+        # Reserve seven days of origins plus the final 24 hours of outcomes.
+        dates = window(datetime.now(UTC).date() - timedelta(days=8))
+        dates['selection_start'] = dates['outcome_end_exclusive']
+        dates['selection_end_inclusive'] = str(date.fromisoformat(dates['selection_start']) + timedelta(days=7))
     if args.plan:
         print(json.dumps(dict(**dates, reference_delay_days=7, automatic_promotion_allowed=False), indent=2))
         print('Plan only. No network requests, upload, training, or file changes.')
@@ -161,6 +168,8 @@ def run(args):
                 stream.write('No model promotion or dashboard publication. Validation scores tune the candidate; they do not approve deployment.\n')
                 if status.get('reason'):
                     stream.write(f"\n{status['reason']}\n")
+    if args.select and status['status'] == 'candidate_saved':
+        command('daily_selection.py', [output / 'run_status.json'], output / 'selection.log')
     if exit_code:
         raise SystemExit(exit_code)
 
@@ -171,6 +180,7 @@ def main():
     mode.add_argument('--export-schema', type=Path, help='Original verified Hopsworks snapshot manifest.')
     mode.add_argument('--resume-root', type=Path, help='Extracted artifact containing one saved snapshot; verify only, never insert.')
     mode.add_argument('--plan', action='store_true', help='Print rolling dates without performing work.')
+    parser.add_argument('--select', action='store_true', help='Reserve eight days and evaluate Ridge against bundle v1.')
     parser.add_argument('--schema', type=Path, default=ROOT / 'config/retraining_schema.json')
     args = parser.parse_args()
     if args.export_schema:

@@ -44,6 +44,7 @@ jobs:
       HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
       RECOVERY_RUN_ID: ${{ inputs.recovery_run_id || '' }}
       RECOVERY_ARTIFACT: ${{ inputs.recovery_artifact || '' }}
+      ENABLE_ROLLING_SELECTION: ${{ vars.ENABLE_ROLLING_SELECTION }}
       PYTHONUNBUFFERED: '1'
       OMP_NUM_THREADS: '2'
       OPENBLAS_NUM_THREADS: '2'
@@ -78,11 +79,20 @@ jobs:
           run-id: ${{ inputs.recovery_run_id }}
           github-token: ${{ github.token }}
           path: recovery-artifact
+      - name: Prepare verified incumbent for rolling evaluation
+        if: env.RECOVERY_RUN_ID == '' && vars.ENABLE_ROLLING_SELECTION == 'true'
+        run: |
+          python -m pip install tensorflow==2.21.0
+          python -m pip check
+          python -m unittest tests.test_rolling_ridge tests.test_daily_selection
+          python verify_forecast_bundle.py
       - name: Prepare references and train candidate
         shell: bash
         run: |
           if [[ -n "$RECOVERY_RUN_ID" ]]; then
             python run_daily_retraining.py --resume-root recovery-artifact
+          elif [[ "$ENABLE_ROLLING_SELECTION" == "true" ]]; then
+            python run_daily_retraining.py --select
           else
             python run_daily_retraining.py
           fi

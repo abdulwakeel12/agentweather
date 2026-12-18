@@ -47,9 +47,9 @@ def ridge_predictions(artifact, x):
     return result
 
 
-def score_predictions(actual, candidate, selected, baseline):
+def score_predictions(actual, candidate, selected, baseline, metrics=METRICS):
     rows = []
-    for metric in METRICS:
+    for metric in metrics:
         for h in range(1, 25):
             col = f'{metric}_t_plus_{h}h'
             for method, predictions in [('ridge_candidate', candidate), ('selected_models', selected), ('previous_day', baseline)]:

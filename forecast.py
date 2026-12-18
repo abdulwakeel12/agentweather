@@ -85,7 +85,7 @@ class AgentWeatherForecaster:
         if not np.isfinite(features.to_numpy(dtype=float)).all():
             raise ValueError("Missing or invalid feature values.")
 
-    def forecast(self, origin, features, history):
+    def forecast(self, origin, features, history, *, evaluation_only=False):
         """
         Generate forecasts for origin +1h through origin +24h.
 
@@ -131,7 +131,9 @@ class AgentWeatherForecaster:
         values_by_metric = {}
         model_names = {}
 
-        for metric in CONTINUOUS:
+        # Reuse production inference on the two eligible outputs during validation.
+        metrics = ('us_aqi', 'wind_speed_ms') if evaluation_only else CONTINUOUS
+        for metric in metrics:
             choice = self.plan["selected_models"][metric]
             model_name = choice["model"]
             model_names[metric] = model_name
@@ -278,6 +280,9 @@ class AgentWeatherForecaster:
                 raise ValueError(f"Invalid forecasts for {metric}")
 
             values_by_metric[metric] = apply_bounds(values, bounds)
+
+        if evaluation_only:
+            return pd.DataFrame(dict(horizon_hours=range(1, 25), **values_by_metric))
 
         # Individual-hour rain probabilities.
         artifact = self.artifact("rain_probability")

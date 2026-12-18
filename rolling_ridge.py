@@ -66,7 +66,7 @@ def load_selected(path):
     return SelectedForecast(AgentWeatherForecaster(root), joblib.load(candidate), plan['winners'])
 
 
-def run(status_file, root, history_file, output):
+def run(status_file, root, history_file, output, *, eligible_only=False):
     status = read_json(status_file)
     if status['status'] != 'candidate_saved':
         raise ValueError('Expected a successful daily training run')
@@ -90,7 +90,7 @@ def run(status_file, root, history_file, output):
     x = make_features(history.loc[required]).loc[origins]
     # SARIMAX needs the original training interval plus every hour to the gate.
     spec = root / 'data/splits/train.csv'
-    if spec.exists():
+    if not eligible_only and spec.exists():
         train = read_history(spec)
         if 'temperature_c' not in train:
             raise ValueError('Missing original temperature series')
@@ -105,18 +105,20 @@ def run(status_file, root, history_file, output):
     proposed = ridge_predictions(model, x)
     actual = pd.DataFrame(index=origins, columns=TARGET_COLUMNS, dtype=float)
     baseline, current = actual.copy(), actual.copy()
+    metrics = ELIGIBLE if eligible_only else METRICS
     for h in range(1, 25):
-        for metric in METRICS:
+        for metric in metrics:
             col = f'{metric}_t_plus_{h}h'
             actual[col] = history.loc[origins + pd.Timedelta(hours=h), metric].to_numpy()
             baseline[col] = history.loc[origins + pd.Timedelta(hours=h-24), metric].to_numpy()
     for origin in origins:
-        result = incumbent.forecast(origin, x.loc[[origin]], history.loc[:origin])
+        options = dict(evaluation_only=True) if eligible_only else {}
+        result = incumbent.forecast(origin, x.loc[[origin]], history.loc[:origin], **options)
         if result.horizon_hours.tolist() != list(range(1, 25)):
             raise ValueError('Unexpected horizons')
-        for metric in METRICS:
+        for metric in metrics:
             current.loc[origin, [f'{metric}_t_plus_{h}h' for h in range(1,25)]] = result[metric].to_numpy()
-    scores = score_predictions(actual, proposed, current, baseline)
+    scores = score_predictions(actual, proposed, current, baseline, metrics=metrics)
     decisions = choose(scores)
     plan = dict(root=str(root.resolve()), files=files, candidate=str(candidate),
                 sha256=status['candidate_sha256'], history_sha256=digest(history_file),
