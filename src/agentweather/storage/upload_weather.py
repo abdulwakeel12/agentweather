@@ -112,6 +112,8 @@ def main():
 
     fs = project.get_feature_store()
 
+    fresh = not any(g.name == "karachi_weather_observations" and int(g.version) == 1
+                    for g in fs.get_feature_groups())
     fg = fs.get_or_create_feature_group(
         name="karachi_weather_observations",
         version=1,
@@ -129,18 +131,9 @@ def main():
         statistics_config={"enabled": False},
     )
 
-    if fg.online_enabled:
-        print("This group has online storage enabled. Stopping.")
-        raise SystemExit(1)
-
-    print("\nUploading weather records and waiting for ingestion...")
-    fg.insert(df, wait=True)
-
-    print("\nThe weather upload call completed.")
-    print("Feature Group: karachi_weather_observations")
-    print("Version: 1")
-    print(f"Records submitted: {len(df)}")
-    print("Next, verify the stored values and missing-value counts.")
+    from hourly_features import append_verified
+    count = append_verified(fg, df, fresh=fresh, weather=True)
+    print(f"Verified {len(df)} observations. Newly inserted: {count}")
 
 
 if __name__ == "__main__":
