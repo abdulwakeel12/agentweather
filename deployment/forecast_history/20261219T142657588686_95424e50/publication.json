@@ -1,0 +1,13 @@
+{
+  "run_id": "20261219T142657588686_95424e50",
+  "generated_at_utc": "2026-12-19T14:27:07.038990+00:00",
+  "input_cutoff_utc": "2026-12-19T13:00:00+00:00",
+  "prepared_at_utc": "2026-12-19T14:27:08.531161+00:00",
+  "files": {
+    "forecast.csv": "55d6c6d6396055fe839291625283df513ba3663e4388abe6aee3f853ae27a182",
+    "baseline_predictions.csv": "85935be16da673432e2f131398c624026f6c6d845233c99cc7c359f1960d3cc5",
+    "report.md": "5dd9ffa0cd2663b8e20be78e502ef6ecb3f92192b496c264fa61d70c2b1c42f3",
+    "report_metadata.json": "5b11558134025488ca9ec06505fd9de9677da47001117edcd2bda2fa45915457",
+    "execution_log.json": "9c1b0cd8b508eb3abc6cc6a9922d9a31834320b7250c9751955b6a1b5cdec281"
+  }
+}
