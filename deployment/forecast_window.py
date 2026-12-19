@@ -122,12 +122,16 @@ def restore_window(raw, meta, origin, issued):
 
 def label(meta):
     count = len(meta["tail"])
-    if meta.get("method") == EXTENDED:
-        return (f"First {24-count} hours use selected models. Final {count} hours use experimental "
-                "Ridge and logistic regression forecasts. All 24 hours are screened. "
-                "The extended hours are unvalidated and excluded from original model scores.")
     if not count:
         return "All 24 intervals use selected models."
+    if meta.get("method") == EXTENDED:
+        evidence = ("Forecast leads 25 and 26 were backtested separately on one dry week "
+                    "and one wet week. Live accuracy remains unverified.")
+        if count > 2:
+            evidence += " The backtest did not cover later leads."
+        return (f"First {24-count} hours use selected models. Final {count} hours use experimental "
+                "Ridge and logistic regression forecasts. All 24 hours are screened. "
+                f"{evidence} Original model scores exclude the extended hours.")
     return (f"First {24-count} intervals use selected models. Final {count} use experimental "
             "seven-day same-hour estimates, including historical rain frequency. "
-            "These extra estimates are unvalidated and excluded from model scores and hazard checks.")
+            "These fallback estimates have no verified live accuracy and are excluded from model scores and hazard checks.")

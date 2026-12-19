@@ -7,6 +7,26 @@ from deployment.forecast_window import HOUR, VALUES, build_window, endpoints, re
 from src.agentweather.agents.hazard_rules import evaluate_hazards
 
 
+class WindowLabelTests(unittest.TestCase):
+    def test_direct_label(self):
+        from deployment.forecast_window import EXTENDED, label
+        text = label({"method": EXTENDED, "tail": pd.DataFrame({"lead": [25, 26]})})
+        for phrase in ("First 22", "25 and 26", "backtested separately", "Live accuracy remains unverified",
+                       "All 24 hours are screened", "scores exclude"):
+            self.assertIn(phrase, text)
+
+    def test_later_lead(self):
+        from deployment.forecast_window import EXTENDED, label
+        self.assertIn("did not cover later leads", label({"method": EXTENDED, "tail": [25, 26, 27]}))
+
+    def test_fallback_and_original(self):
+        from deployment.forecast_window import METHOD, label
+        text = label({"method": METHOD, "tail": [{}]})
+        self.assertNotIn("backtested", text)
+        self.assertIn("excluded from model scores and hazard checks", text)
+        self.assertEqual(label({"tail": []}), "All 24 intervals use selected models.")
+
+
 class ForecastWindowTests(unittest.TestCase):
     def setUp(self):
         self.origin = pd.Timestamp("2026-12-14 18:00Z")

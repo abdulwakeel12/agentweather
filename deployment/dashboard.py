@@ -496,7 +496,7 @@ def alerts_header(frame, log, archived, source_name):
                "Accuracy with recent GFS inputs is unverified.")
     if extra:
         st.caption(f"Screening excludes the final {extra} hours of seven-day estimates. "
-                   "The weather brief includes them. These estimates remain unvalidated.")
+                   "The weather brief includes them. Their live accuracy is unverified.")
     elif "source" not in frame:
         st.caption("Original model hours. Some intervals may have begun before generation.")
 
@@ -1309,7 +1309,7 @@ def karachi_overview(frame, log, archived, source_name):
         st.caption("Refresh reloads the saved forecast. Scores use the original model horizons.")
         if extra:
             st.write("Supplemental estimates use the same hour over seven days, including rain frequency. "
-                     "They remain unvalidated.")
+                     "Their live accuracy is unverified.")
 
 
 def hourly_overview(frame, extra, filename, demo=False):
