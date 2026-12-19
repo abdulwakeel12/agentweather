@@ -1,191 +1,191 @@
 {
   "metric": "us_aqi",
   "drift_type": "model_error_review",
-  "time_utc": "2026-12-19T05:51:23.057178+00:00",
-  "score": 17.13268349848539,
+  "time_utc": "2026-12-19T12:49:27.846651+00:00",
+  "score": 12.195807526695639,
   "threshold": 5.479387850292975,
   "action_taken": "flagged_for_review_locally",
   "rule": "Descriptive review only; minimum two distinct origins per included horizon.",
-  "matched_pairs": 330,
-  "origins": 15,
-  "distinct_target_hours": 76,
+  "matched_pairs": 352,
+  "origins": 16,
+  "distinct_target_hours": 41,
   "mean_horizon_rmse": {
-    "selected_models": 17.13268349848539,
-    "previous_day": 35.78732637790459,
-    "persistence": 27.437615559615928
+    "selected_models": 12.195807526695639,
+    "previous_day": 35.872817402208746,
+    "persistence": 22.194288891926924
   },
   "horizon_rmse": {
     "3": {
-      "selected_models": 4.145830354488777,
-      "persistence": 7.576278769950324,
-      "previous_day": 22.28601953392904
+      "selected_models": 3.629902670436593,
+      "persistence": 7.75806032459145,
+      "previous_day": 47.48552410998535
     },
     "4": {
-      "selected_models": 4.976497722073485,
-      "persistence": 9.157874571463985,
-      "previous_day": 23.280893453645632
+      "selected_models": 3.918055458539749,
+      "persistence": 10.316855140981675,
+      "previous_day": 47.56574397610112
     },
     "5": {
-      "selected_models": 5.71594251248808,
-      "persistence": 10.776517681205434,
-      "previous_day": 24.46357837003137
+      "selected_models": 4.4677493603251195,
+      "persistence": 12.803808027301878,
+      "previous_day": 47.36889802391438
     },
     "6": {
-      "selected_models": 6.47918255206874,
-      "persistence": 12.630650550677638,
-      "previous_day": 25.74360762079265
+      "selected_models": 5.260127893051775,
+      "persistence": 15.060295481829034,
+      "previous_day": 46.90948731333567
     },
     "7": {
-      "selected_models": 7.299046757514554,
-      "persistence": 14.7648230602334,
-      "previous_day": 27.423833916260993
+      "selected_models": 6.159114365449916,
+      "persistence": 17.012862780849083,
+      "previous_day": 46.20673652185361
     },
     "8": {
-      "selected_models": 8.389096525976354,
-      "persistence": 17.05090417934877,
-      "previous_day": 29.27683953799203
+      "selected_models": 7.153066365613798,
+      "persistence": 18.7849673941692,
+      "previous_day": 45.18365301743541
     },
     "9": {
-      "selected_models": 9.817019358933532,
-      "persistence": 19.510680835549195,
-      "previous_day": 31.297497237532163
+      "selected_models": 8.078919686855361,
+      "persistence": 20.307018491152263,
+      "previous_day": 43.9260742611948
     },
     "10": {
-      "selected_models": 11.410587560283378,
-      "persistence": 21.90738079582617,
-      "previous_day": 33.188351370121815
+      "selected_models": 9.352202847974969,
+      "persistence": 21.742814905158898,
+      "previous_day": 42.352685865243544
     },
     "11": {
-      "selected_models": 13.463302760604325,
-      "persistence": 24.49217562134215,
-      "previous_day": 35.18617152613604
+      "selected_models": 10.417791565894134,
+      "persistence": 22.847319317591726,
+      "previous_day": 40.574006457336694
     },
     "12": {
-      "selected_models": 15.595707959739196,
-      "persistence": 27.035778763211784,
-      "previous_day": 37.24692381034081
+      "selected_models": 11.306893883313215,
+      "persistence": 23.529237131704885,
+      "previous_day": 38.38619543533847
     },
     "13": {
-      "selected_models": 17.636853238969348,
-      "persistence": 29.477675168393677,
-      "previous_day": 38.98888730565844
+      "selected_models": 12.116891479323618,
+      "persistence": 24.089676212020784,
+      "previous_day": 36.1187278292024
     },
     "14": {
-      "selected_models": 19.50541202731129,
-      "persistence": 31.710145589910706,
-      "previous_day": 40.6292177297734
+      "selected_models": 13.125765309430719,
+      "persistence": 24.76640870211101,
+      "previous_day": 33.71665018948353
     },
     "15": {
-      "selected_models": 21.327205857917757,
-      "persistence": 33.86935684853395,
-      "previous_day": 42.10225647159544
+      "selected_models": 13.823193265717752,
+      "persistence": 25.227712936372175,
+      "previous_day": 31.282982594375493
     },
     "16": {
-      "selected_models": 22.9797663437304,
-      "persistence": 35.7659055526349,
-      "previous_day": 43.22113680442321
+      "selected_models": 14.804011420794396,
+      "persistence": 25.777897509300484,
+      "previous_day": 29.185827039849325
     },
     "17": {
-      "selected_models": 24.225778331211476,
-      "persistence": 37.23081161260567,
-      "previous_day": 43.735569048544455
+      "selected_models": 15.65178170217505,
+      "persistence": 26.205915362757317,
+      "previous_day": 27.509089406957838
     },
     "18": {
-      "selected_models": 25.205677205916984,
-      "persistence": 38.26922174977345,
-      "previous_day": 43.77137573041694
+      "selected_models": 16.643695579690537,
+      "persistence": 26.738315204963833,
+      "previous_day": 26.48112535373072
     },
     "19": {
-      "selected_models": 26.059927241001787,
-      "persistence": 39.05978323885921,
-      "previous_day": 43.56298122641899
+      "selected_models": 17.614987876485493,
+      "persistence": 27.191450862357456,
+      "previous_day": 25.997596042711333
     },
     "20": {
-      "selected_models": 26.592247093363383,
-      "persistence": 39.369192693441576,
-      "previous_day": 42.83223085481306
+      "selected_models": 18.34287603280988,
+      "persistence": 27.496590697757423,
+      "previous_day": 25.904874058755816
     },
     "21": {
-      "selected_models": 26.847560538620698,
-      "persistence": 39.313271720035374,
-      "previous_day": 41.91976463038249
+      "selected_models": 18.730823317684465,
+      "persistence": 27.649593125396983,
+      "previous_day": 26.14144219433962
     },
     "22": {
-      "selected_models": 26.827594225572778,
-      "persistence": 38.9187187182038,
-      "previous_day": 40.5569558357955
+      "selected_models": 19.01427922863663,
+      "persistence": 27.780388766178202,
+      "previous_day": 26.537709019431198
     },
     "23": {
-      "selected_models": 26.444082020338602,
-      "persistence": 38.29621391208274,
-      "previous_day": 39.162907621030044
+      "selected_models": 19.206331593282737,
+      "persistence": 27.613402542968153,
+      "previous_day": 26.79318943313767
     },
     "24": {
-      "selected_models": 25.974718778553715,
-      "persistence": 37.444180678266505,
-      "previous_day": 37.444180678266505
+      "selected_models": 19.489304683818155,
+      "persistence": 27.57376470487844,
+      "previous_day": 27.57376470487844
     }
   },
   "reference": "CAMS Global estimate",
-  "source_sha256": "767bdc8fd639d3e1b9fca30bd05c0f8ee7b6a920e23865fae669dcc9005091e5",
+  "source_sha256": "3aa96a920cfe233a82d8a95fcd24820d51ef83c0023065fb390a949a630927a5",
   "retraining_triggered": false,
   "metric_reviews": [
     {
       "Output": "us_aqi",
       "Measure": "RMSE",
-      "Error": 17.13268349848539,
+      "Error": 12.195807526695639,
       "Reference": 5.479387850292975,
       "Status": "Flagged for review"
     },
     {
       "Output": "uv_index",
       "Measure": "RMSE",
-      "Error": 0.27796927553563316,
+      "Error": 0.16347846392306095,
       "Reference": 0.5896876508079268,
       "Status": "Within reference"
     },
     {
       "Output": "temperature_c",
       "Measure": "RMSE",
-      "Error": 3.1037868222766285,
+      "Error": 3.428343131643041,
       "Reference": 0.8678226901991754,
       "Status": "Flagged for review"
     },
     {
       "Output": "humidity_pct",
       "Measure": "RMSE",
-      "Error": 11.710435595669335,
+      "Error": 15.715321019956395,
       "Reference": 4.700624152956855,
       "Status": "Flagged for review"
     },
     {
       "Output": "precipitation_mm",
       "Measure": "RMSE",
-      "Error": 0.006617061949158419,
+      "Error": 0.004214658618200811,
       "Reference": 0.032174680740433004,
       "Status": "Within reference"
     },
     {
       "Output": "wind_speed_ms",
       "Measure": "RMSE",
-      "Error": 2.35012040740827,
+      "Error": 1.237431565166153,
       "Reference": 0.990366371218129,
       "Status": "Flagged for review"
     },
     {
       "Output": "rain_probability",
       "Measure": "Brier",
-      "Error": 0.013875814555581234,
+      "Error": 0.0017183095255263875,
       "Reference": 0.04657878672479304,
       "Status": "Within reference"
     },
     {
       "Output": "wind_direction_deg",
       "Measure": "Angular MAE",
-      "Error": 32.80602155868709,
+      "Error": 64.31706772380653,
       "Reference": 10.669055366678277,
       "Status": "Flagged for review"
     }
   ],
-  "wind_direction_scored_pairs": 330
+  "wind_direction_scored_pairs": 346
 }
