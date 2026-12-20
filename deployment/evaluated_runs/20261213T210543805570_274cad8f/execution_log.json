@@ -1,0 +1,113 @@
+{
+  "run_id": "20261213T210543805570_274cad8f",
+  "mode": "experimental_mixed_source",
+  "started_at_utc": "2026-12-13T21:05:43.805570+00:00",
+  "status": "success",
+  "model_provenance": {
+    "source": "github_release"
+  },
+  "orchestrator": "langgraph",
+  "monitoring_status": "no_screening_flags",
+  "flagged_metrics": [],
+  "agent_events": [
+    {
+      "node": "monitor_inputs",
+      "status": "success",
+      "timestamp_utc": "2026-12-13T21:05:44.868439+00:00",
+      "message": "Quality passed; distribution flags: none. Continue with fixed models; no retraining."
+    },
+    {
+      "node": "forecast",
+      "status": "success",
+      "timestamp_utc": "2026-12-13T21:05:51.175482+00:00",
+      "message": "Generated and validated 24 forecast rows."
+    },
+    {
+      "node": "alert_policy",
+      "status": "success",
+      "timestamp_utc": "2026-12-13T21:05:51.572813+00:00",
+      "message": "Screened six metrics, 0 flagged windows. No notifications sent. Explanation: groq_sentence_ordering."
+    },
+    {
+      "node": "report",
+      "status": "success",
+      "timestamp_utc": "2026-12-13T21:05:51.999973+00:00",
+      "message": "Saved experimental report."
+    }
+  ],
+  "imputation": {
+    "weather": {
+      "method": "previous_available_hour",
+      "maximum_age_hours": 2,
+      "filled_cells": 0,
+      "affected_hours": 0,
+      "by_metric": {
+        "temperature_c": 0,
+        "humidity_pct": 0,
+        "wind_speed_ms": 0
+      },
+      "replacements": []
+    },
+    "air_quality": {
+      "method": "previous_available_hour",
+      "maximum_age_hours": 2,
+      "filled_cells": 0,
+      "affected_hours": 0,
+      "by_metric": {
+        "us_aqi": 0,
+        "pm2_5_ug_m3": 0,
+        "pm10_ug_m3": 0
+      },
+      "replacements": []
+    }
+  },
+  "report_method": "groq_sentence_ordering",
+  "alerts_status": "experimental_review",
+  "notifications_sent": false,
+  "generated_at_utc": "2026-12-13T21:05:52.000486+00:00",
+  "input_cutoff_utc": "2026-12-13T20:00:00+00:00",
+  "source_transition_utc": "2026-11-15T09:00:00+00:00",
+  "snapshot": "data/recent_inputs/20261213T210543846107_94c532d0/recent_hourly_inputs.csv",
+  "history_rows": 9789,
+  "forecast_rows": 24,
+  "baseline_rows": 48,
+  "input_history_sha256": "467f94031f9692746b9717e043862187fa1365decb88b1b84d009bf8900502d9",
+  "snapshot_sha256": "fb4682cefc95a3f8e1c824cdd5e551aa1ad7da12bda24ddee27ae29356378427",
+  "evaluation_plan_sha256": "a775d8b9ad01762098f32323a976be7596012bad3a800e08f2edd04f6c4a8798",
+  "selected_models": {
+    "us_aqi": {
+      "model": "random_forest",
+      "directory": "data/models/random_forest_20261120T135049251958"
+    },
+    "temperature_c": {
+      "model": "sarimax",
+      "directory": "data/models/sarimax_20261120T141127482438/temperature_c"
+    },
+    "precipitation_mm": {
+      "model": "lstm",
+      "directory": "data/models/lstm_20261120T175340139816/precipitation_mm"
+    },
+    "humidity_pct": {
+      "model": "lstm",
+      "directory": "data/models/lstm_20261120T175340139816/humidity_pct"
+    },
+    "uv_index": {
+      "model": "random_forest",
+      "directory": "data/models/random_forest_20261120T135049251958"
+    },
+    "wind_speed_ms": {
+      "model": "lstm",
+      "directory": "data/models/lstm_20261120T175340139816/wind_speed_ms"
+    },
+    "rain_probability": {
+      "model": "random_forest",
+      "directory": "data/models/rain_random_forest_20261120T190019747084"
+    },
+    "wind_direction_deg": {
+      "model": "ridge",
+      "directory": "data/models/wind_direction_ridge_20261120T191558239804"
+    }
+  },
+  "accuracy_with_recent_inputs_established": false,
+  "completed_at_utc": "2026-12-13T21:05:52.272438+00:00"
+}
