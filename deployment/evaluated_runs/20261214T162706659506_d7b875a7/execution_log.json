@@ -1,0 +1,118 @@
+{
+  "run_id": "20261214T162706659506_d7b875a7",
+  "mode": "experimental_mixed_source",
+  "started_at_utc": "2026-12-14T16:27:06.659506+00:00",
+  "status": "success",
+  "model_provenance": {
+    "source": "hopsworks_registry",
+    "model_name": "agentweather_selected_forecast_bundle",
+    "model_version": 1,
+    "bundle_id": "57cd718d97001c64ff796e051385176a771858302f0df24d1398df1659183aaf",
+    "files_verified": 14,
+    "status": "files_verified_not_deployed"
+  },
+  "orchestrator": "langgraph",
+  "monitoring_status": "no_screening_flags",
+  "flagged_metrics": [],
+  "agent_events": [
+    {
+      "node": "monitor_inputs",
+      "status": "success",
+      "timestamp_utc": "2026-12-14T16:27:07.840464+00:00",
+      "message": "Quality passed; distribution flags: none. Continue with fixed models; no retraining."
+    },
+    {
+      "node": "forecast",
+      "status": "success",
+      "timestamp_utc": "2026-12-14T16:27:16.089157+00:00",
+      "message": "Generated and validated 24 forecast rows. Across 23 matching hours, forecasts changed by an average of 0.05 \u00b0C and 4.30 AQI points in absolute terms. These changes compare predictions, not measured errors."
+    },
+    {
+      "node": "alert_policy",
+      "status": "success",
+      "timestamp_utc": "2026-12-14T16:27:16.621673+00:00",
+      "message": "Screened six metrics, 1 flagged windows. No notifications sent. Explanation: groq_sentence_ordering."
+    },
+    {
+      "node": "report",
+      "status": "success",
+      "timestamp_utc": "2026-12-14T16:27:17.093700+00:00",
+      "message": "Saved experimental report."
+    }
+  ],
+  "imputation": {
+    "weather": {
+      "method": "previous_available_hour",
+      "maximum_age_hours": 2,
+      "filled_cells": 0,
+      "affected_hours": 0,
+      "by_metric": {
+        "temperature_c": 0,
+        "humidity_pct": 0,
+        "wind_speed_ms": 0
+      },
+      "replacements": []
+    },
+    "air_quality": {
+      "method": "previous_available_hour",
+      "maximum_age_hours": 2,
+      "filled_cells": 0,
+      "affected_hours": 0,
+      "by_metric": {
+        "us_aqi": 0,
+        "pm2_5_ug_m3": 0,
+        "pm10_ug_m3": 0
+      },
+      "replacements": []
+    }
+  },
+  "report_method": "groq_sentence_ordering",
+  "alerts_status": "experimental_review",
+  "notifications_sent": false,
+  "generated_at_utc": "2026-12-14T16:27:17.094359+00:00",
+  "input_cutoff_utc": "2026-12-14T15:00:00+00:00",
+  "source_transition_utc": "2026-11-15T09:00:00+00:00",
+  "snapshot": "data/recent_inputs/20261214T162706714621_01440df1/recent_hourly_inputs.csv",
+  "history_rows": 9808,
+  "forecast_rows": 24,
+  "baseline_rows": 48,
+  "input_history_sha256": "f05610cc0ff6db8cff1a09b3bd8d5dca9acc77f49f6a08776f4b25572074599c",
+  "snapshot_sha256": "c3ec63e14d71e9d7cdb778f5b9dd19f72404aed9831deb24075a484a42e23b73",
+  "evaluation_plan_sha256": "d3028ecc42caebfe1b4fd531e0e5afe98b2bf98c48eeb356be08b87deb6c730e",
+  "selected_models": {
+    "us_aqi": {
+      "model": "random_forest",
+      "directory": "data/models/random_forest_20261120T135049251958"
+    },
+    "temperature_c": {
+      "model": "sarimax",
+      "directory": "data/models/sarimax_20261120T141127482438/temperature_c"
+    },
+    "precipitation_mm": {
+      "model": "lstm",
+      "directory": "data/models/lstm_20261120T175340139816/precipitation_mm"
+    },
+    "humidity_pct": {
+      "model": "lstm",
+      "directory": "data/models/lstm_20261120T175340139816/humidity_pct"
+    },
+    "uv_index": {
+      "model": "random_forest",
+      "directory": "data/models/random_forest_20261120T135049251958"
+    },
+    "wind_speed_ms": {
+      "model": "lstm",
+      "directory": "data/models/lstm_20261120T175340139816/wind_speed_ms"
+    },
+    "rain_probability": {
+      "model": "random_forest",
+      "directory": "data/models/rain_random_forest_20261120T190019747084"
+    },
+    "wind_direction_deg": {
+      "model": "ridge",
+      "directory": "data/models/wind_direction_ridge_20261120T191558239804"
+    }
+  },
+  "accuracy_with_recent_inputs_established": false,
+  "completed_at_utc": "2026-12-14T16:27:17.442765+00:00"
+}
