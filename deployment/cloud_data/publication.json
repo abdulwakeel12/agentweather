@@ -1,13 +1,13 @@
 {
-  "run_id": "20261226T232654160468_f509660d",
-  "generated_at_utc": "2026-12-26T23:27:01.929159+00:00",
-  "input_cutoff_utc": "2026-12-26T22:00:00+00:00",
-  "prepared_at_utc": "2026-12-26T23:27:03.326458+00:00",
+  "run_id": "20261227T002706376864_a1f8ffdf",
+  "generated_at_utc": "2026-12-27T00:27:13.878820+00:00",
+  "input_cutoff_utc": "2026-12-26T23:00:00+00:00",
+  "prepared_at_utc": "2026-12-27T00:27:15.208596+00:00",
   "files": {
-    "forecast.csv": "ec450c4cdb3267e0a1d6af98095833821cf627e68dc66a29ba30595efebe310f",
-    "baseline_predictions.csv": "6018a2153449835f67e668ed340ef35c1b7589d3447bb44d5fac98e3e6fb1c64",
-    "report.md": "29ebba329a58f56e1a9e44acac0d837811feaddfd2be28106c11321cc488d69e",
-    "report_metadata.json": "a48c0f80758e2912484c7440d5e5eeaaddc54297ab399e2803f2dc3c2d598f1f",
-    "execution_log.json": "17564fc21238b0aaae33259c35dbc84ec87832525ddfd475d02d13d58aae7a82"
+    "forecast.csv": "1f7bf31ba255af26b9e2add0453114f54e456464a3043b58810d56576b458d78",
+    "baseline_predictions.csv": "280654f1624fd3d61cd46a56362c27ef37e77019e98440612854beac740e3ce8",
+    "report.md": "d0640fc784af98f26d34dd96dca6f6bd62e37f46c91ac4f836d223ed52b7fddd",
+    "report_metadata.json": "4db35e669a69897651a3aa79c59fa45218a93ab50984359b83c84a317ad87dd4",
+    "execution_log.json": "cb36b553d7a85d502e2ecd850cc858b53f187d79f328d0d0c74bc4e2bce9c993"
   }
 }
