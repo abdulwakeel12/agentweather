@@ -1,0 +1,13 @@
+{
+  "checked_at_utc": "2026-12-28T07:35:09.611242+00:00",
+  "forecast_generated_at_utc": "2026-12-21T22:26:58.641176+00:00",
+  "input_cutoff_utc": "2026-12-21T21:00:00+00:00",
+  "input_hashes": {
+    "forecast.csv": "cce57766cc9412dde9250864860316d1f5853a41f2c50058a5713dd24e46a4b7",
+    "baseline_predictions.csv": "4ec05b4a47c8e8781a0963149af2ca90ce736c8cec7a1737b590b4a519828620"
+  },
+  "timing_rule": "Target minus one hour must be at or after generation; target must also have elapsed.",
+  "reference_weather": "Open-Meteo ERA5 reanalysis",
+  "reference_air": "Open-Meteo CAMS Global model estimates",
+  "station_observed_accuracy": false
+}
