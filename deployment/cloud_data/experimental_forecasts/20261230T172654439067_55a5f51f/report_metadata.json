@@ -1,0 +1,144 @@
+{
+  "agent_run_id": "20261230T172654439067_55a5f51f",
+  "mode": "experimental_mixed_source",
+  "report_editor": {
+    "run_id": "20261230T172654439067_55a5f51f",
+    "method": "deterministic_template",
+    "request_sent": false,
+    "fallback_reason": "hourly_refresh"
+  },
+  "bulletin": {
+    "day_pkt": "2026-12-30",
+    "reasons": [],
+    "new_conditions": []
+  },
+  "future_window": {
+    "method": "direct_ridge_logistic_v1",
+    "start": "2026-12-30T19:00:00+00:00",
+    "end": "2026-12-31T18:00:00+00:00",
+    "tail": [
+      {
+        "temperature_c": 17.01050719516452,
+        "humidity_pct": 23.679914459689307,
+        "us_aqi": 79.92416888057014,
+        "wind_speed_ms": 4.852482353392576,
+        "precipitation_mm": 0.01077840167085985,
+        "uv_index": 0.0,
+        "rain_probability": 0.01947393203945848,
+        "wind_direction_deg": 54.674849003252696,
+        "valid_time_utc": "2026-12-31T17:00:00+00:00",
+        "training_rows": 10000,
+        "wet_examples": 299,
+        "lead": 25,
+        "raw_uv": 0.0,
+        "wind_direction_vector_valid": true
+      },
+      {
+        "temperature_c": 16.588865240744774,
+        "humidity_pct": 24.150624894458844,
+        "us_aqi": 79.94383578832857,
+        "wind_speed_ms": 4.852750472847566,
+        "precipitation_mm": 0.012953840204842547,
+        "uv_index": 0.0,
+        "rain_probability": 0.04097517918112161,
+        "wind_direction_deg": 53.77228561144384,
+        "valid_time_utc": "2026-12-31T18:00:00+00:00",
+        "training_rows": 9999,
+        "wet_examples": 299,
+        "lead": 26,
+        "raw_uv": 0.0,
+        "wind_direction_vector_valid": true
+      }
+    ],
+    "origin": "2026-12-30T16:00:00+00:00",
+    "seven_day_tail": [
+      {
+        "temperature_c": 18.242857142857144,
+        "humidity_pct": 21.428571428571427,
+        "us_aqi": 93.14285714285714,
+        "wind_speed_ms": 3.3842857142857143,
+        "precipitation_mm": 0.0,
+        "uv_index": 0.0,
+        "rain_probability": 0.0,
+        "valid_time_utc": "2026-12-31T17:00:00+00:00",
+        "wind_direction_vector_valid": true,
+        "wind_direction_deg": 353.38077179666874
+      },
+      {
+        "temperature_c": 17.87142857142857,
+        "humidity_pct": 21.428571428571427,
+        "us_aqi": 92.71428571428571,
+        "wind_speed_ms": 3.241428571428571,
+        "precipitation_mm": 0.0,
+        "uv_index": 0.0,
+        "rain_probability": 0.0,
+        "valid_time_utc": "2026-12-31T18:00:00+00:00",
+        "wind_direction_vector_valid": true,
+        "wind_direction_deg": 359.8661606148721
+      }
+    ]
+  },
+  "alert_editor": {
+    "call_id": "fa6453d28b7e455d825a85e028c13b7c",
+    "agent": "alert_policy_explanation",
+    "run_id": "20261230T172654439067_55a5f51f",
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "prompt_version": 1,
+    "input_sha256": "473d6e938e962bdd2ace0ebf92a675a43dc08f21fde3f52c2c931a8502515956",
+    "request_sent": true,
+    "method": "groq_sentence_ordering",
+    "fallback_reason": null,
+    "http_status": 200,
+    "order": [
+      0,
+      1,
+      2
+    ],
+    "usage": {
+      "prompt_tokens": 250,
+      "completion_tokens": 172,
+      "total_tokens": 422
+    },
+    "latency_ms": 311
+  },
+  "hazards": {
+    "version": 1,
+    "checks": [
+      {
+        "Condition": "Elevated air pollution",
+        "Review / Elevated": "\u2265 101 / \u2265 151 AQI"
+      },
+      {
+        "Condition": "Heat",
+        "Review / Elevated": "\u2265 35 / \u2265 40 \u00b0C"
+      },
+      {
+        "Condition": "Cold",
+        "Review / Elevated": "\u2264 10 / \u2264 5 \u00b0C"
+      },
+      {
+        "Condition": "High humidity",
+        "Review / Elevated": "\u2265 85 / \u2265 95 %"
+      },
+      {
+        "Condition": "Heavy rain potential",
+        "Review / Elevated": "\u2265 5 / \u2265 15 mm/h"
+      },
+      {
+        "Condition": "High UV",
+        "Review / Elevated": "\u2265 6 / \u2265 8 UV index"
+      },
+      {
+        "Condition": "Strong wind potential",
+        "Review / Elevated": "\u2265 10 / \u2265 15 m/s"
+      }
+    ],
+    "windows": []
+  },
+  "notifications_sent": false,
+  "limitations": [
+    "LLM orders approved sentences only; it does not write free-form prose.",
+    "No alert thresholds or deployment decisions are delegated to the LLM."
+  ]
+}
