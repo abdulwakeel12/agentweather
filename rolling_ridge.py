@@ -25,18 +25,19 @@ def window(end):
                          periods=168, freq='h')
 
 
-def choose(scores):
-    scores = scores.loc[scores.metric.isin(ELIGIBLE)]
+def choose(scores, *, full_review=False):
+    metrics = ELIGIBLE + ('temperature_c', 'humidity_pct') if full_review else ELIGIBLE
+    scores = scores.loc[scores.metric.isin(metrics)]
     keys = ['metric', 'method', 'horizon_hours']
     expected = pd.MultiIndex.from_product(
-        [ELIGIBLE, ['ridge_candidate', 'selected_models', 'previous_day'], range(1, 25)])
+        [metrics, ['ridge_candidate', 'selected_models', 'previous_day'], range(1, 25)])
     actual = pd.MultiIndex.from_frame(scores[keys])
     values = scores[['mae', 'rmse']].to_numpy(float)
     if (not actual.is_unique or len(actual) != len(expected) or len(expected.difference(actual))
             or not scores.origins_scored.eq(168).all()
             or not np.isfinite(values).all() or (values < 0).any()):
         raise ValueError('Incomplete or invalid holdout scores')
-    return decide(scores)
+    return decide(scores, metrics=metrics)
 
 
 class SelectedForecast:
@@ -128,6 +129,10 @@ def run(status_file, root, history_file, output, *, eligible_only=False):
                 sha256=status['candidate_sha256'], history_sha256=digest(history_file),
                 start=str(origins[0]), end=str(origins[-1]), decisions=decisions,
                 winners=[d['metric'] for d in decisions if d['eligible_for_review']])
+    if not eligible_only:
+        # Diagnostic only. Keep the daily winners and registry policy unchanged.
+        plan['offline_review'] = choose(scores, full_review=True)
+        print('Offline review only:', plan['offline_review'])
     output.mkdir(parents=True, exist_ok=False)
     scores.to_csv(output / 'scores.csv', index=False)
     (output / 'selection.json').write_text(json.dumps(plan, indent=2), encoding='utf-8')

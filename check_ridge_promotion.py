@@ -38,9 +38,9 @@ def registry_files(root):
     return files
 
 
-def decide(scores):
+def decide(scores, *, metrics=('us_aqi', 'wind_speed_ms')):
     decisions = []
-    for metric in ['us_aqi', 'wind_speed_ms']:
+    for metric in metrics:
         subset = scores.loc[scores['metric'].eq(metric)]
         means = subset.groupby('method')[['mae', 'rmse']].mean()
         candidate = means.loc['ridge_candidate']

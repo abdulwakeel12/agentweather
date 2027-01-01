@@ -89,6 +89,21 @@ class DailyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 r.load_selected(plan)
 
+    def test_full_review_keeps_daily_policy(self):
+        methods = ('ridge_candidate', 'selected_models', 'previous_day')
+        metrics = (*r.ELIGIBLE, 'temperature_c', 'humidity_pct')
+        scores = pd.DataFrame([
+            dict(metric=m, method=k, horizon_hours=h, origins_scored=168,
+                 rmse=19 if k == 'ridge_candidate' else 20, mae=10)
+            for m in metrics for k in methods for h in range(1, 25)])
+        self.assertEqual([d['metric'] for d in r.choose(scores)], list(r.ELIGIBLE))
+        review = r.choose(scores, full_review=True)
+        self.assertEqual([d['metric'] for d in review if d['eligible_for_review']], list(metrics))
+        scores.loc[scores.metric.eq('humidity_pct') & scores.method.eq('ridge_candidate'), 'mae'] = 11
+        self.assertFalse(r.choose(scores, full_review=True)[-1]['eligible_for_review'])
+        with self.assertRaises(ValueError):
+            r.choose(scores.iloc[:-1], full_review=True)
+
     def test_real_forecaster_subset(self):
         from forecast import AgentWeatherForecaster
         from unittest.mock import Mock
