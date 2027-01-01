@@ -69,11 +69,34 @@ def load_selected(path):
 
 def run(status_file, root, history_file, output, *, eligible_only=False):
     status = read_json(status_file)
+
     if status['status'] != 'candidate_saved':
         raise ValueError('Expected a successful daily training run')
+
     candidate = Path(status['candidate']).resolve() / 'candidate.joblib'
-    if digest(candidate) != status['candidate_sha256']:
+
+    return _evaluate(
+        candidate,
+        status['candidate_sha256'],
+        root,
+        history_file,
+        output,
+        eligible_only=eligible_only,
+        diagnostic=False
+    )
+
+
+def diagnose(candidate, expected_sha256, root, history_file, output):
+    """Score a trusted local artifact without producing a selection file."""
+    return _evaluate(candidate, expected_sha256, root, history_file, output,
+                     eligible_only=False, diagnostic=True)
+
+
+def _evaluate(candidate, expected_sha256, root, history_file, output, *, eligible_only, diagnostic):
+    if digest(candidate) != expected_sha256:
         raise ValueError('Candidate changed')
+    if diagnostic and output.exists():
+        raise FileExistsError(output)
     model = joblib.load(candidate)
     if model['training_data_provenance']['source'] != 'hopsworks':
         raise ValueError('Expected Hopsworks training data')
@@ -115,7 +138,9 @@ def run(status_file, root, history_file, output, *, eligible_only=False):
             col = f'{metric}_t_plus_{h}h'
             actual[col] = history.loc[origins + pd.Timedelta(hours=h), metric].to_numpy()
             baseline[col] = history.loc[origins + pd.Timedelta(hours=h-24), metric].to_numpy()
-    for origin in origins:
+    for i, origin in enumerate(origins):
+        if diagnostic and i % 24 == 0:
+            print(f'Offline comparison: {i}/{len(origins)} origins complete', flush=True)
         options = dict(evaluation_only=True) if eligible_only else {}
         result = incumbent.forecast(origin, x.loc[[origin]], history.loc[:origin], **options)
         if result.horizon_hours.tolist() != list(range(1, 25)):
@@ -124,9 +149,20 @@ def run(status_file, root, history_file, output, *, eligible_only=False):
         for metric in metrics:
             current.loc[origin, [f'{metric}_t_plus_{h}h' for h in range(1,25)]] = result[metric].to_numpy()
     scores = score_predictions(actual, proposed, current, baseline, metrics=metrics)
+    if diagnostic:
+        review = choose(scores, full_review=True)
+        report = dict(diagnostic_only=True, deployed=False, candidate_sha256=expected_sha256,
+                      history_sha256=digest(history_file), bundle_files=files,
+                      start=str(origins[0]), end=str(origins[-1]), comparisons=review)
+        output.mkdir(parents=True, exist_ok=False)
+        scores.to_csv(output / 'diagnostic_scores.csv', index=False)
+        (output / 'diagnostic.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+        print(pd.DataFrame(review).to_string(index=False))
+        print('Diagnostic only. No selection or deployment.')
+        return
     decisions = choose(scores)
     plan = dict(incumbent=incumbent_ref, root=str(root.resolve()), files=files, candidate=str(candidate),
-                sha256=status['candidate_sha256'], history_sha256=digest(history_file),
+                sha256=expected_sha256, history_sha256=digest(history_file),
                 start=str(origins[0]), end=str(origins[-1]), decisions=decisions,
                 winners=[d['metric'] for d in decisions if d['eligible_for_review']])
     if not eligible_only:
@@ -143,4 +179,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ('status_file', 'root', 'history_file', 'output'):
         parser.add_argument(key, type=Path)
-    run(**vars(parser.parse_args()))
+    parser.add_argument('--diagnostic-sha256', metavar='SHA256',
+                        help='Use a trusted local candidate.joblib instead of status_file. Scores only.')
+    args = parser.parse_args()
+    if args.diagnostic_sha256 is None:
+        run(args.status_file, args.root, args.history_file, args.output)
+    else:
+        diagnose(args.status_file, args.diagnostic_sha256, args.root, args.history_file, args.output)

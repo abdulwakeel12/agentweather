@@ -85,6 +85,16 @@ class DailyTests(unittest.TestCase):
             self.assertEqual(selected.winners,['us_aqi'])
             out = selected.forecast(x.index[0],x,history.loc[:x.index[0]])
             self.assertTrue(out.us_aqi.eq(13).all() and out.wind_speed_ms.eq(10).all())
+            diagnostic = p/'diagnostic'
+            with self.assertRaises(ValueError):
+                r.diagnose(binary, '0'*64, p, p/'selection_history.csv', diagnostic)
+            self.assertFalse(diagnostic.exists())
+            r.diagnose(binary, r.digest(binary), p, p/'selection_history.csv', diagnostic)
+            report = json.loads((diagnostic/'diagnostic.json').read_text())
+            self.assertTrue(report['diagnostic_only'])
+            self.assertEqual(len(report['comparisons']), 4)
+            self.assertFalse((diagnostic/'selection.json').exists())
+            self.assertNotIn('winners', report)
             binary.write_bytes(b'changed')
             with self.assertRaises(ValueError):
                 r.load_selected(plan)
