@@ -1,6 +1,6 @@
 # AgentWeather · Karachi
 
-[Watch the 90-second demo](docs/AgentWeather_Demo.mp4) · [Open the dashboard](https://abdulwakeel12-agentweather-deploymentdashboard-vkwvrm.streamlit.app/) · [Read the report](docs/AgentWeather_Report.pdf) · [Project requirements](Project%20Overview.pdf)
+[Open the dashboard](https://abdulwakeel12-agentweather-deploymentdashboard-vkwvrm.streamlit.app/) · [Project requirements](Project%20Overview.pdf) · [Technical report](docs/technical_report.md) · [System guide](docs/system_guide.md)
 
 AgentWeather produces a 24-hour outlook for Karachi. It forecasts US AQI, temperature, humidity, precipitation, rain probability, UV index, wind speed and direction. A LangGraph workflow checks inputs, runs the forecast, applies alert rules and prepares a bulletin.
 
@@ -27,7 +27,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run deployment/dashboard.py
 ```
 
-Open the local URL printed by Streamlit. Start with the saved dashboard data. If the app is sleeping or a provider is unavailable, the video and PDF document a completed run.
+Open the local URL printed by Streamlit. Start with the saved dashboard data.
 
 ## How the system works
 
@@ -64,7 +64,7 @@ python -m unittest discover -s tests -t . -q
 python scripts/check_internship.py --offline
 ```
 
-The recorded submission checks passed 240 tests and verified 437 alert summaries with zero rejections. The summary audit excludes the initial 43 forecasts.
+The recorded checks passed 240 tests and verified 437 alert summaries with zero rejections. The summary audit excludes the initial 43 forecasts.
 
 For local collection, configure the required provider credentials using `.env.example` as a guide. Keep secrets out of Git. The following commands contact providers during collection and validate the resulting local files.
 
