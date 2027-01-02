@@ -101,26 +101,35 @@ def verify_table(raw, expected, name):
 
 def read_with_retry(group, name):
     from hopsworks_common.client.exceptions import FeatureStoreException
-    from pyarrow.flight import FlightTimedOutError
+    from pyarrow.flight import FlightServerError, FlightTimedOutError
 
     for attempt in range(1, 4):
         try:
             return group.read()
-        except (FeatureStoreException, FlightTimedOutError, TimeoutError) as error:
+        except (FeatureStoreException, FlightServerError, FlightTimedOutError, TimeoutError) as error:
             current = error
             seen = set()
-            timed_out = False
+            reason = None
             while current is not None and id(current) not in seen:
                 seen.add(id(current))
                 if isinstance(current, (FlightTimedOutError, TimeoutError)):
-                    timed_out = True
+                    reason = "timeout"
+                    break
+                if isinstance(current, FlightServerError) and any(
+                    marker in str(current) for marker in (
+                        "release unlocked lock",
+                        "'NoneType' object has no attribute 'open'",
+                    )
+                ):
+                    reason = "query service error"
+                    break
                 current = current.__cause__ or current.__context__
-            if not timed_out or attempt == 3:
+            if reason is None or attempt == 3:
                 raise
             delay = 5 * attempt
             print(
-                f"Read timeout for {name}; retrying in {delay}s "
-                f"(attempt {attempt + 1}/3). No upload.",
+                f"Read {reason} for {name}; retrying in {delay}s "
+                f"(attempt {attempt + 1}/3). Retrying the read only.",
                 flush=True,
             )
             time.sleep(delay)

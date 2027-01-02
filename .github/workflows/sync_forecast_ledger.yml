@@ -16,10 +16,10 @@ permissions:
   contents: read
   actions: read
 
-# Serialize every ledger writer; do not run local uploads at the same time.
+# Share the queue with the other forecast sync. Avoid concurrent local uploads.
 concurrency:
-  group: agentweather-forecast-ledger
-  cancel-in-progress: false
+  group: agentweather-hopsworks-forecast-sync
+  queue: max
 
 jobs:
   sync:
