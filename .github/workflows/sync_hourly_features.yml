@@ -16,10 +16,10 @@ permissions:
   contents: read
   actions: read
 
-# Serialize feature writers; do not run local uploads at the same time.
+# Queue with the ledger and agent logs. Avoid concurrent local uploads.
 concurrency:
-  group: agentweather-hourly-features
-  cancel-in-progress: false
+  group: agentweather-hopsworks-forecast-sync
+  queue: max
 
 jobs:
   sync:
